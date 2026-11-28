@@ -34,6 +34,7 @@ export type SkiDay = Rec & {
   date: string // YYYY-MM-DD
   resortId: string | null
   place: string
+  country?: string // ISO code, for places that aren't in the resort list
   types: SkiType[]
   snow: SnowType
   visibility: Visibility

@@ -527,3 +527,11 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .onb-dots button { width: 8px; height: 8px; padding: 0; border-radius: 99px; border: 0; background: rgba(255, 255, 255, 0.35); transition: width 0.2s, background 0.2s; }
 .onb-dots button[aria-selected='true'] { width: 24px; background: #fff; }
 .onb-next { background: #fff; color: #0b2038; border: 0; padding: 10px 20px; border-radius: 99px; }
+
+/* Where you've skied */
+.visited-count { font-size: 0.95rem; }
+.visited-count b { font-family: var(--f-display); font-size: 1.6rem; }
+.visited-list { display: grid; gap: 12px; }
+.visited-country { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.visited-flag { font-size: 1.7rem; line-height: 1; }
+.visited-country .chips { margin-top: 4px; }

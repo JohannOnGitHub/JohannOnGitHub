@@ -8,7 +8,11 @@ type Mode = 'in' | 'up' | 'forgot'
 export function Brand() {
   return (
     <span className="brand">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 54 24 18l9 13 7-9 22 32z" fill="currentColor" opacity="0.9" /><path d="M24 18l-6 10 6-3 5 4z" fill="#9cc3e6" /></svg>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M30 60 44 30l4 3 15 19v8z" fill="#8fb4da" />
+        <path d="M0 60 27 18l6 7 3-2 16 37z" fill="currentColor" />
+        <path d="M28 24c4 5-4 9-1 13s10 5 4 11-10 6-7 12" fill="none" stroke="#5aa2e6" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
       Ski Base
     </span>
   )

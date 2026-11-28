@@ -11,6 +11,7 @@ import { readiness } from './Clothing'
 import { coverage } from './Gear'
 import { currentSeason, seasonOf } from './Log'
 import { UpcomingDays } from './Profile'
+import { visited } from '../lib/visited'
 
 export default function Home({ go }: { go: (h: string) => void }) {
   const s = useStore((x) => x)
@@ -31,10 +32,12 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const hour = new Date().getHours()
   const hello = hour < 5 ? 'Good night' : hour < 11 ? 'Good morning' : hour < 18 ? 'Hi' : 'Good evening'
   const last = [...days].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const been = useMemo(() => visited(days, live(s.trips)), [days, s.trips])
 
   const tiles: { id: string; title: string; stat: string; sub: string }[] = [
     { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up' },
     { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}` },
+    { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}` },
     { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready' },
     { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready' },
     { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy' },
@@ -77,8 +80,8 @@ export default function Home({ go }: { go: (h: string) => void }) {
 
       <section className="tiles" aria-label="Sections">
         {tiles.map((t) => (
-          <a key={t.id} className="tile" href={`#${t.id}`}>
-            <Scene place={SECTION_SCENE[t.id]} caption={false} className="tile-scene" />
+          <a key={t.title} className="tile" href={`#${t.id}`}>
+            <Scene place={t.title === 'Been to' ? 'montblanc' : SECTION_SCENE[t.id]} caption={false} className="tile-scene" />
             <span className="tile-text">
               <span className="tile-title">{t.title}</span>
               <b className="num">{t.stat}</b>

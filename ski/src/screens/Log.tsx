@@ -5,6 +5,7 @@ import { live, newId, upsert, useStore } from '../lib/store'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { addPhoto, usePhotoSrc, type Photo } from '../lib/photos'
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
+import { countryName, defaultCountry, flagOf, SKI_COUNTRIES, visited } from '../lib/visited'
 
 /** Ski seasons run July–June: 2026-12-03 is in "2026/27". */
 export const seasonOf = (date: string) => {
@@ -55,6 +56,8 @@ export default function Log() {
           return n ? <div className="stat" key={t}><span className="label" style={{ color: TYPE_COLOR[t] }}>{SKI_TYPE[t]}</span><b className="num">{n}</b></div> : null
         })}
       </div>
+
+      <Visited days={days} />
 
       <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
         <DayForm key={edit?.id ?? 'new'} initial={edit} onDone={() => setEdit(null)} />
@@ -156,7 +159,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
           return
         }
         const resort = resortById(f.resortId)
-        upsert('days', { ...f, place: resort ? resort.name : f.place.trim(), id: initial?.id ?? newId('d'), updatedAt: 0 } as SkiDay)
+        upsert('days', { ...f, place: resort ? resort.name : f.place.trim(), country: resort ? undefined : (f.country ?? defaultCountry()), id: initial?.id ?? newId('d'), updatedAt: 0 } as SkiDay)
         toast(initial ? 'Changes saved' : 'Day saved')
         setF(blank())
         onDone()
@@ -172,6 +175,13 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
           </select>
         </div>
         {!f.resortId && <div className="field"><label className="label" htmlFor="f-place">Place</label><input id="f-place" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder="Hammarbybacken" /></div>}
+        {!f.resortId && (
+          <div className="field"><label className="label" htmlFor="f-country">Country</label>
+            <select id="f-country" value={f.country ?? defaultCountry()} onChange={(e) => set({ country: e.target.value })}>
+              {SKI_COUNTRIES.map((c) => <option key={c} value={c}>{flagOf(c)} {countryName(c)}</option>)}
+            </select>
+          </div>
+        )}
       </div>
       <div className="field"><span className="label">Type of skiing</span><Chips label="Type of skiing" options={SKI_TYPE} value={f.types} onToggle={toggle} /></div>
       <div className="fields">
@@ -230,4 +240,32 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
 function Img({ url, lazy }: { url: string; lazy?: boolean }) {
   const src = usePhotoSrc(url)
   return src ? <img src={src} alt="" loading={lazy ? 'lazy' : undefined} /> : null
+}
+
+/** Every resort you've skied, by country, all seasons. */
+function Visited({ days }: { days: SkiDay[] }) {
+  const trips = useStore((s) => s.trips)
+  const v = useMemo(() => visited(days, live(trips)), [days, trips])
+  if (!v.resorts.length) return null
+  return (
+    <section className="panel visited">
+      <div className="between">
+        <h2>Where you've skied</h2>
+        <span className="visited-count"><b className="num">{v.resorts.length}</b> {v.resorts.length === 1 ? 'resort' : 'resorts'} · <b className="num">{v.countries.length}</b> {v.countries.length === 1 ? 'country' : 'countries'}</span>
+      </div>
+      <div className="visited-list">
+        {v.countries.map((c) => (
+          <div key={c.code} className="visited-country">
+            <span className="visited-flag" aria-hidden="true">{flagOf(c.code)}</span>
+            <div>
+              <b>{countryName(c.code)}</b> <span className="small muted">{c.resorts.length} {c.resorts.length === 1 ? 'resort' : 'resorts'}</span>
+              <div className="chips">{c.resorts.map((r) => <span key={r.key} className="tag">{r.name} <span className="muted num">{r.days}d</span></span>)}</div>
+            </div>
+          </div>
+        ))}
+        {v.unknown.length > 0 && <p className="small muted">Without a country: {v.unknown.map((r) => r.name).join(', ')}. Edit the day and pick its country.</p>}
+      </div>
+      <p className="note">From your log, all seasons, plus the ski days of trips that are over.</p>
+    </section>
+  )
 }
