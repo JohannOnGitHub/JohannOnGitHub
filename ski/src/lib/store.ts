@@ -231,7 +231,7 @@ async function flush() {
       } catch (e) {
         const code = (e as { code?: string }).code
         const denied = code === 'not_granted' || code === 'permission_denied' || code === '42501'
-        setBackend({ ...backend, state: 'error', message: denied ? 'You can view this page but not change it.' : 'Changes are waiting to be saved. Retrying…' })
+        setBackend({ ...backend, state: 'error', message: denied ? (ARTIFACT ? 'You can view this page but not change it.' : 'A change could not be saved. Reload the page; if it keeps happening, tell Johann.') : 'Changes are waiting to be saved. Retrying…' })
         if (denied) pending.delete(key)
         else {
           clearTimeout(flushTimer)

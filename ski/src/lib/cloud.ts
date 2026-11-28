@@ -75,6 +75,7 @@ function sink(userId: string) {
   const sb = supabase!
   return {
     async set(c: Collection, id: string, body: Record<string, unknown>) {
+      if (c === 'days') body = await photosToStorage(userId, body)
       const { error } = await sb.from('ski_records').upsert({ user_id: userId, collection: c, id, data: body, updated_at: new Date().toISOString() }, { onConflict: 'user_id,collection,id' })
       if (error) throw Object.assign(new Error(error.message), { code: error.code })
     },
@@ -138,4 +139,26 @@ export async function setNewPassword(password: string) {
 }
 export async function signOut() {
   await supabase?.auth.signOut()
+}
+
+// Photos inside a day record (from an old import, or saved before storage existed) make the
+// record too big to save. Move them to the user's private photo folder first.
+const moved = new Map<string, string>() // data URL -> storage path, for this visit
+async function photosToStorage(userId: string, body: Record<string, unknown>) {
+  const photos = body.photos as { id: string; url: string }[] | undefined
+  if (!photos?.some((p) => p.url.startsWith('data:'))) return body
+  const out: { id: string; url: string }[] = []
+  for (const p of photos) {
+    if (!p.url.startsWith('data:')) { out.push(p); continue }
+    let path = moved.get(p.url)
+    if (!path) {
+      const blob = await (await fetch(p.url)).blob()
+      path = `${userId}/${p.id.replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`
+      const { error } = await supabase!.storage.from('ski-photos').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true })
+      if (error) throw Object.assign(new Error(error.message), { code: 'photo-upload' })
+      moved.set(p.url, path)
+    }
+    out.push({ id: p.id, url: `sb:${path}` })
+  }
+  return { ...body, photos: out }
 }
