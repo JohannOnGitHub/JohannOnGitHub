@@ -87,6 +87,11 @@ export type Profile = Rec & {
   footWidth: number | null // mm
   favourites: string[] // resort ids
   notes: string
+  name?: string // first name for greetings
+  homeLat?: number | null
+  homeLon?: number | null
+  homeCountry?: string // ISO 3166 alpha-2
+  onboarded?: boolean
   maxSpeed?: { kmh: number | null; place: string; date: string }
   bestTrick?: { name: string; place: string; date: string }
   achievements?: { id: string; title: string; date: string; note: string }[]

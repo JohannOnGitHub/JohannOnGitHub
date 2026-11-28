@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { StatusSelect, toast } from '../components/ui'
+import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { CONDITIONS } from '../data/templates'
-import { live, newId, remove, upsert, useStore } from '../lib/store'
+import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
 import type { ClothingItem, CondId } from '../lib/types'
 
@@ -69,6 +70,7 @@ function ClothingRow({ i }: { i: ClothingItem }) {
   const set = (p: Partial<ClothingItem>) => upsert('clothing', { ...i, ...p })
   const toggle = (c: CondId) => set({ conditions: i.conditions.includes(c) ? i.conditions.filter((x) => x !== c) : [...i.conditions, c] })
   return (
+    <Swipe onDelete={() => deleteWithUndo('clothing', i, `${i.name} removed`)}>
     <div className="item">
       <div>
         <div className="name">{i.name}</div>
@@ -99,10 +101,11 @@ function ClothingRow({ i }: { i: ClothingItem }) {
             </div>
           </div>
           <div className="field"><label className="label" htmlFor={`cno-${i.id}`}>Notes</label><input id={`cno-${i.id}`} value={i.note} onChange={(e) => set({ note: e.target.value })} placeholder="Size, colour, needs re-proofing…" /></div>
-          <div className="row"><button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => { remove('clothing', i.id); toast('Item removed') }}>Remove item</button></div>
+          <div className="row"><button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo('clothing', i, `${i.name} removed`)}>Remove item</button></div>
         </div>
       )}
     </div>
+    </Swipe>
   )
 }
 

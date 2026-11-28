@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
+import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { Chips, DangerBadge, daysBetween, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
 import { GENERAL_APPS, GENERAL_RULES, PRACTICAL } from '../data/practical'
 import { COUNTRY_NAMES, FLAG, resortById, RESORTS, type Resort } from '../data/resorts'
 import { CONDITIONS } from '../data/templates'
 import { dateWarnings, MODE_LABEL, travelOptions } from '../data/travel'
+import { getHome } from '../data/home'
 import { avalanche, depthOn, forecast, history, verdict, weatherLabel, type Forecast } from '../lib/conditions'
-import { live, newId, remove, upsert, useStore } from '../lib/store'
+import { live, newId, upsert, useStore } from '../lib/store'
 import { DAY_KIND, setDayKind, skiDayCount, tripDays } from '../lib/tripDays'
 import type { CondId, DayKind, Discipline, SkiType, Trip } from '../lib/types'
 
@@ -23,22 +25,26 @@ export default function Trips({ tripId, go }: { tripId: string | null; go: (h: s
         <div>
           <div className="label">Plans</div>
           <h1>Trips</h1>
-          <p>Upcoming ski days with live conditions, how to get there from Stockholm, and what to pack.</p>
+          <p>Upcoming ski days with live conditions, how to get there from home, and what to pack.</p>
         </div>
       </div>
       <NewTrip onCreate={(id) => go(`trip-${id}`)} />
       <section className="stack">
         <h2>Upcoming</h2>
-        {upcoming.length ? <div className="grid3">{upcoming.map((t) => <TripCard key={t.id} t={t} go={go} />)}</div> : <div className="empty"><h3>No upcoming trips</h3><p>Add one above.</p></div>}
+        {upcoming.length ? <div className="grid3">{upcoming.map((t) => <SwipeTrip key={t.id} t={t} go={go} />)}</div> : <div className="empty"><h3>No upcoming trips</h3><p>Add one above.</p></div>}
       </section>
       {past.length > 0 && (
         <section className="stack">
           <h2>Past</h2>
-          <div className="grid3">{past.map((t) => <TripCard key={t.id} t={t} go={go} />)}</div>
+          <div className="grid3">{past.map((t) => <SwipeTrip key={t.id} t={t} go={go} />)}</div>
         </section>
       )}
     </>
   )
+}
+
+function SwipeTrip({ t, go }: { t: Trip; go: (h: string) => void }) {
+  return <Swipe label="Delete trip" onDelete={() => deleteWithUndo('trips', t, `${t.name} deleted`)}><TripCard t={t} go={go} /></Swipe>
 }
 
 export function TripCard({ t, go }: { t: Trip; go: (h: string) => void }) {
@@ -165,7 +171,7 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
       <div className="row">
         {confirm ? (
           <>
-            <button type="button" className="danger" onClick={() => { remove('trips', trip.id); go('trips'); toast('Trip deleted') }}>Delete this trip</button>
+            <button type="button" className="danger" onClick={() => { go('trips'); deleteWithUndo('trips', trip, `${trip.name} deleted`) }}>Delete this trip</button>
             <button type="button" className="quiet" onClick={() => setConfirm(false)}>Keep it</button>
           </>
         ) : (
@@ -287,7 +293,7 @@ function Travel({ r, trip, set }: { r: Resort; trip: Trip; set: (p: Partial<Trip
   const fastest = opts[0]
   return (
     <section className="panel">
-      <div className="between"><h2>Getting there from Stockholm</h2><span className="small muted">Sorted fastest first · times are one way, door to door</span></div>
+      <div className="between"><h2>Getting there from {getHome().name}</h2><span className="small muted">Sorted fastest first · times are one way, door to door</span></div>
       {warnings.map((w) => <div key={w} className="warn">{w}</div>)}
       {r.transfer && <p className="small"><b>Last leg:</b> {r.transfer}</p>}
       <div className="stack">

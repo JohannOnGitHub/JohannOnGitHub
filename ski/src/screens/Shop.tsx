@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../components/ui'
 import { CONDITIONS } from '../data/templates'
-import { watchCollection } from '../lib/artifactDb'
+import { ARTIFACT, watchCollection } from '../lib/artifactDb'
 import { live, upsert, useStore } from '../lib/store'
 import type { ClothingItem, GearItem } from '../lib/types'
 import { DISCIPLINES } from './Gear'
@@ -36,10 +36,17 @@ export default function Shop() {
   const [filter, setFilter] = useState<'all' | 'gear' | 'clothing'>('all')
   const [picks, setPicks] = useState<Map<string, Picks> | null>(null)
   const [picksError, setPicksError] = useState<string | null>(null)
-  useEffect(() => watchCollection<Omit<Picks, 'id'>>('picks', (rows, err) => {
-    if (rows) setPicks(new Map(rows.map((r) => [r.id, r as Picks])))
-    else setPicksError(err ?? null)
-  }), [])
+  useEffect(() => {
+    if (ARTIFACT) return watchCollection<Omit<Picks, 'id'>>('picks', (rows, err) => {
+      if (rows) setPicks(new Map(rows.map((r) => [r.id, r as Picks])))
+      else setPicksError(err ?? null)
+    })
+    // Website: the researched picks ship with the site.
+    fetch('/picks.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(
+      (j: Record<string, Picks>) => setPicks(new Map(Object.entries(j))),
+      () => setPicksError('Picks could not be loaded. Reload the page.'),
+    )
+  }, [])
 
   const rows = useMemo<Row[]>(() => {
     const g = live(gearAll).filter((x) => x.status === 'missing' || x.status === 'upgrade').map<Row>((x) => ({
@@ -163,12 +170,20 @@ function ShopItem({ r, picks: saved, picksError, loaded }: { r: Row; picks?: Pic
               {!loaded ? (picksError ?? 'Loading picks…')
                 : asked.state === 'busy' ? 'Claude is finding the best options for this item…'
                 : asked.state === 'failed' ? 'Picks could not be found right now.'
-                : 'No picks for this item yet.'}
+                : ARTIFACT ? 'No picks for this item yet.' : 'This item has no researched picks yet. Search the European review sites for tests of it.'}
             </p>
-            {loaded && asked.state !== 'busy' && <div><button type="button" className="quiet" onClick={research}>Find picks with Claude</button></div>}
+            {loaded && asked.state !== 'busy' && (
+              <div className="row">
+                {ARTIFACT && <button type="button" className="quiet" onClick={research}>Find picks with Claude</button>}
+                <a className="btn ghost" target="_blank" rel="noreferrer" href={reviewSearch(r.name)}>Search the review sites ↗</a>
+              </div>
+            )}
           </div>
         )
       )}
     </article>
   )
 }
+
+const REVIEW_SITES = ['fall-line.co.uk', 'planetski.eu', 'skipass.com', 'freeride.se', 'downdays.eu', 'alpin.de', 'pistehors.com']
+const reviewSearch = (name: string) => `https://www.google.com/search?q=${encodeURIComponent(`${name} test ${REVIEW_SITES.map((x) => `site:${x}`).join(' OR ')}`)}`

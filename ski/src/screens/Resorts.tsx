@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Seg, useAsync } from '../components/ui'
-import { COUNTRY_NAMES, distanceKm, FLAG, RESORTS, STOCKHOLM, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
+import { COUNTRY_NAMES, FLAG, RESORTS, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
 import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummary } from '../lib/conditions'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { AddResortForm } from './AddResort'
+import { fromHomeKm, getHome } from '../data/home'
 
 type Sort = 'km' | 'vertical' | 'top' | 'snow' | 'distance' | 'days'
 const SORTS: Record<Sort, string> = { km: 'Km of pistes', vertical: 'Vertical', top: 'Top altitude', snow: 'Snow depth', distance: 'Closest', days: 'Your days' }
 const DEPTHS = [0, 30, 50, 75, 100, 150]
-const dKm = (r: Resort) => (isFinite(r.lat) ? distanceKm(STOCKHOLM.lat, STOCKHOLM.lon, r.lat, r.lon) : Infinity)
+const dKm = (r: Resort) => fromHomeKm(r.lat, r.lon)
 
 export default function Resorts({ go }: { go: (h: string) => void }) {
   const daysAll = useStore((s) => s.days)
@@ -102,7 +103,7 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
       )}
       <div className="vbar" aria-label={`${r.base} to ${r.top} m`}>
         <div className="track"><div className="fill" style={{ left: `${(r.base / 4000) * 100}%`, width: `${(vert / 4000) * 100}%` }} /></div>
-        <span className="small muted num">{r.base}–{r.top} m · {Math.round((vert / maxVert) * 100)}% of the biggest vertical here · {dist != null ? `${dist.toLocaleString('en')} km from Stockholm` : 'position not set'}</span>
+        <span className="small muted num">{r.base}–{r.top} m · {Math.round((vert / maxVert) * 100)}% of the biggest vertical here · {dist != null ? `${dist.toLocaleString('en')} km from ${getHome().name}` : 'position not set'}</span>
       </div>
       <div className="chips">{r.tags.map((t) => <span key={t} className="tag">{TAGS[t]}</span>)}</div>
       <p className="small">{r.about}</p>

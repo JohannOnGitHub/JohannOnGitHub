@@ -259,6 +259,13 @@ export const GLACIER_CM = 400
 export async function snowSummary(): Promise<SnowSummary> {
   if (ARTIFACT) return (await readSnapshot<{ resorts: SnowSummary }>('summary-snow')).resorts
   const out: SnowSummary = {}
+  try {
+    // Website: a five-season summary ships with the site; resorts you open later add to it.
+    const r = await fetch('/snow-summary.json')
+    if (r.ok) Object.assign(out, ((await r.json()) as { resorts: SnowSummary }).resorts)
+  } catch {
+    /* offline: use what this device has */
+  }
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
     if (!k?.startsWith('skibase:cache:hist2:')) continue

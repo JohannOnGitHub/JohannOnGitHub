@@ -8,6 +8,8 @@ import { live, upsert, useStore } from '../lib/store'
 import type { DayKind, Profile, Trip } from '../lib/types'
 import { DAY_KIND, setDayKind, tripDays } from '../lib/tripDays'
 import { InjuriesSection } from './Injuries'
+import { Swipe } from '../components/Swipe'
+import { HomePicker, homeFields } from '../components/HomePicker'
 
 export const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Expert', 'Pro / instructor']
 
@@ -39,7 +41,7 @@ export function ProfileCard() {
             <dt className="muted small">Level</dt><dd style={{ margin: 0 }}>{p.level}</dd>
             <dt className="muted small">Skis</dt><dd style={{ margin: 0 }}>{p.styles.map((s) => SKI_TYPE[s]).join(', ')}</dd>
             <dt className="muted small">Loves</dt><dd style={{ margin: 0 }}>{p.focus}</dd>
-            <dt className="muted small">Home</dt><dd style={{ margin: 0 }}>{p.home}</dd>
+            <dt className="muted small">Home</dt><dd style={{ margin: 0 }}>{p.home || 'Not set: distances use Stockholm'}</dd>
             <dt className="muted small">Feet</dt>
             <dd style={{ margin: 0 }}>{feetText(p.footLength, p.footWidth)}</dd>
           </dl>
@@ -52,12 +54,13 @@ export function ProfileCard() {
       ) : (
         <div className="stack">
           <div className="fields">
+            <div className="field"><label className="label" htmlFor="p-name">First name</label><input id="p-name" value={p.name ?? ''} onChange={(e) => set({ name: e.target.value })} /></div>
             <div className="field"><label className="label" htmlFor="p-level">Level</label>
               <select id="p-level" value={LEVELS.includes(p.level) ? p.level : 'Expert'} onChange={(e) => set({ level: e.target.value })}>
                 {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </div>
-            <div className="field"><label className="label" htmlFor="p-home">Home</label><input id="p-home" value={p.home} onChange={(e) => set({ home: e.target.value })} /></div>
+            <div className="field"><label className="label" htmlFor="p-home">Home town</label><HomePicker id="p-home" value={p.home} onPick={(x) => set(homeFields(x))} /></div>
             <div className="field"><label className="label" htmlFor="p-fl">Foot length (mm)</label><input id="p-fl" type="number" inputMode="numeric" step="1" min="150" max="350" value={p.footLength ?? ''} onChange={(e) => set({ footLength: e.target.value ? Math.round(Number(e.target.value)) : null })} /></div>
             <div className="field"><label className="label" htmlFor="p-fw">Foot width (mm)</label><input id="p-fw" type="number" inputMode="numeric" step="1" min="60" max="140" value={p.footWidth ?? ''} onChange={(e) => set({ footWidth: e.target.value ? Math.round(Number(e.target.value)) : null })} /></div>
           </div>
@@ -86,18 +89,18 @@ export function ProfileCard() {
 }
 
 /** Every upcoming trip day, with the forecast and avalanche level once they are available. */
-export function UpcomingDays({ trips, go }: { trips: Trip[]; go: (h: string) => void }) {
+export function UpcomingDays({ trips, go, limit = 16 }: { trips: Trip[]; go: (h: string) => void; limit?: number }) {
   const now = today()
   const days = trips
     .flatMap((t) => tripDays(t).map((d) => ({ ...d, t })))
     .filter((x) => x.date >= now && x.kind !== 'off')
-    .slice(0, 16)
+    .slice(0, limit)
   const resortIds = [...new Set(days.map((d) => d.t.resortId).filter(Boolean))] as string[]
   if (!days.length) return <div className="empty"><h3>No ski days planned</h3><p>Plan a trip on the Trips page; every day shows up here with its forecast.</p></div>
   return (
     <div className="panel" style={{ gap: 0 }}>
       {resortIds.map((id) => <ResortDays key={id} id={id} days={days.filter((d) => d.t.resortId === id)} go={go} />)}
-      <p className="note" style={{ marginTop: 8 }}>Mark a day as travel or rest, or remove it with ×. The trip itself stays as it is; removed days can be brought back on the trip page.</p>
+      <p className="note" style={{ marginTop: 8 }}>Mark a day as travel or rest, or swipe it left to remove it. The trip itself stays as it is; removed days can be brought back on the trip page.</p>
     </div>
   )
 }
@@ -112,8 +115,10 @@ function ResortDays({ id, days, go }: { id: string; days: { date: string; kind: 
         const f = fc.data?.days.find((d) => d.date === date)
         const a = ava.data?.days.find((d) => d.date === date)
         const v = f && verdict(f)
+        const off = () => { setDayKind(t, date, 'off'); toast(`${fmtDate(date)} removed from your ski days. The trip is unchanged.`, () => setDayKind(t, date, kind)) }
         return (
-          <div key={date + t.id} className={`item day-row k-${kind}`}>
+          <Swipe key={date + t.id} label="Not a ski day" onDelete={off}>
+          <div className={`item day-row k-${kind}`}>
             <button type="button" className="day-link" onClick={() => go(`trip-${t.id}`)}>
               <span className="name">
                 {fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })} · {FLAG[r.country]} {r.name}
@@ -131,9 +136,10 @@ function ResortDays({ id, days, go }: { id: string; days: { date: string; kind: 
                 <option value="ski">Ski</option><option value="travel">Travel</option><option value="rest">Rest</option>
               </select>
               <button type="button" className="icon-x" aria-label={`Remove ${fmtDate(date)} from your ski days`} title="Not a ski day"
-                onClick={() => { setDayKind(t, date, 'off'); toast(`${fmtDate(date)} removed from your ski days. The trip is unchanged.`) }}>×</button>
+                onClick={off}>×</button>
             </span>
           </div>
+          </Swipe>
         )
       })}
     </div>

@@ -1,7 +1,9 @@
-// Ways to get from Stockholm to a resort. Alpe d'Huez has a researched, specific
-// set of options (November 2026). Every other resort gets options built from its
-// airports, station and distance, with search links prefilled for the trip dates.
-import { distanceKm, STOCKHOLM, type Resort } from './resorts'
+// Ways to get from the user's home to a resort. From Stockholm, Alpe d'Huez has a
+// researched, specific set of options (November 2026). Everything else is built from the
+// home's nearest airport, the resort's airports and station and the distance, with search
+// links prefilled for the trip dates.
+import { distanceKm, type Resort } from './resorts'
+import { getHome, homeAirport } from './home'
 
 export type Mode = 'fly' | 'train' | 'car' | 'bus'
 export type Link = { label: string; url: string }
@@ -21,14 +23,21 @@ export const MODE_LABEL: Record<Mode, string> = { fly: 'Fly', train: 'Train', ca
 
 const gflights = (to: string, start?: string, end?: string) =>
   `https://www.google.com/travel/flights?q=${encodeURIComponent(
-    `Flights from Stockholm ARN to ${to}${start ? ` on ${start}` : ''}${end ? ` returning ${end}` : ''}`,
+    `Flights from ${homeAirport().code} to ${to}${start ? ` on ${start}` : ''}${end ? ` returning ${end}` : ''}`,
   )}`
 const gmaps = (r: Resort) =>
-  `https://www.google.com/maps/dir/?api=1&origin=Stockholm&destination=${isFinite(r.lat) ? `${r.lat},${r.lon}` : encodeURIComponent(r.name)}&travelmode=driving`
-const rome2rio = (r: Resort) => `https://www.rome2rio.com/s/Stockholm/${encodeURIComponent(r.name)}`
-const SEAT61 = { label: 'Seat61: Sweden to Europe by train', url: 'https://www.seat61.com/Sweden.htm' }
+  `https://www.google.com/maps/dir/?api=1&origin=${getHome().lat},${getHome().lon}&destination=${isFinite(r.lat) ? `${r.lat},${r.lon}` : encodeURIComponent(r.name)}&travelmode=driving`
+const rome2rio = (r: Resort) => `https://www.rome2rio.com/s/${encodeURIComponent(getHome().name)}/${encodeURIComponent(r.name)}`
+const SEAT61 = { label: 'Seat61: train travel guide', url: 'https://www.seat61.com/' }
 const FLIX = { label: 'FlixBus', url: 'https://global.flixbus.com/' }
-const SJ = { label: 'SJ (Swedish trains)', url: 'https://www.sj.se/en' }
+const TRAINLINE = { label: 'Trainline (European trains)', url: 'https://www.thetrainline.com/' }
+/** National rail operator for trips within one country. */
+const RAIL: Record<string, { label: string; url: string }> = {
+  SE: { label: 'SJ (Swedish trains)', url: 'https://www.sj.se/en' }, NO: { label: 'Vy (Norwegian trains)', url: 'https://www.vy.no/en' },
+  FR: { label: 'SNCF Connect', url: 'https://www.sncf-connect.com/en-en/' }, CH: { label: 'SBB (Swiss trains)', url: 'https://www.sbb.ch/en' },
+  AT: { label: 'ÖBB (Austrian trains)', url: 'https://www.oebb.at/en/' }, DE: { label: 'Deutsche Bahn', url: 'https://www.bahn.com/en' },
+  IT: { label: 'Trenitalia', url: 'https://www.trenitalia.com/en.html' },
+}
 
 function alpeDHuez(r: Resort, start?: string, end?: string): TravelOption[] {
   // Norwegian's non-stop to Lyon runs Mon and Fri only; other days need a stop.
@@ -101,7 +110,9 @@ function alpeDHuez(r: Resort, start?: string, end?: string): TravelOption[] {
 }
 
 function generic(r: Resort, start?: string, end?: string): TravelOption[] {
-  const km = isFinite(r.lat) ? distanceKm(STOCKHOLM.lat, STOCKHOLM.lon, r.lat, r.lon) : NaN
+  const home = getHome()
+  const from = home.name
+  const km = isFinite(r.lat) ? distanceKm(home.lat, home.lon, r.lat, r.lon) : NaN
   if (!isFinite(km)) {
     return [{
       id: 'car', mode: 'car', title: 'Drive', time: 'see map', hours: 99, legs: ['Set the resort\'s position to get distances and times'], good: [], watch: [],
@@ -109,38 +120,46 @@ function generic(r: Resort, start?: string, end?: string): TravelOption[] {
     }]
   }
   const roadKm = Math.round((km * 1.3) / 10) * 10
-  const nordic = r.country === 'SE' || r.country === 'NO'
+  const domestic = !!home.country && home.country === r.country
+  const hub = homeAirport()
   const out: TravelOption[] = []
-  const air = r.airports.filter((a) => a.code && a.code !== 'ARN')
-  for (const a of air.slice(0, 2)) {
-    const transferH = Math.max(0.3, a.km / 70)
-    const flightH = nordic ? 1.2 : 2.6
-    const total = flightH + transferH + 2.5 // check-in, security, bags
-    out.push({
-      id: `fly-${a.code!.toLowerCase()}`, mode: 'fly', title: `Fly to ${a.name}`, time: `~${Math.round(total)} h`, hours: total,
-      legs: [`Arlanda → ${a.name} (${a.code})`, `${a.name} → ${r.name}, ~${a.km} km${r.transfer ? '' : ', by car or transfer'}`],
-      good: a.note ? [a.note] : [], watch: ['Check whether there is a non-stop flight on your dates'],
-      links: [{ label: `Flights ARN → ${a.code}`, url: gflights(a.code!, start, end) }],
-    })
+  // Flying makes sense beyond ~350 km.
+  if (km > 350) {
+    const air = r.airports.filter((a) => a.code && a.code !== hub.code)
+    for (const a of air.slice(0, 2)) {
+      const transferH = Math.max(0.3, a.km / 70)
+      const flightKm = distanceKm(hub.lat, hub.lon, r.lat, r.lon)
+      const flightH = 0.6 + flightKm / 750
+      const toHub = distanceKm(home.lat, home.lon, hub.lat, hub.lon) / 70
+      const total = toHub + flightH + transferH + 2 // check-in, security, bags
+      out.push({
+        id: `fly-${a.code!.toLowerCase()}`, mode: 'fly', title: `Fly to ${a.name}`, time: `~${Math.round(total)} h`, hours: total,
+        legs: [`${from} → ${hub.name} (${hub.code})`, `${hub.code} → ${a.name} (${a.code})`, `${a.name} → ${r.name}, ~${a.km} km${r.transfer ? '' : ', by car or transfer'}`],
+        good: a.note && hub.code === 'ARN' ? [a.note] : [], watch: ['Check whether there is a non-stop flight on your dates'],
+        links: [{ label: `Flights ${hub.code} → ${a.code}`, url: gflights(a.code!, start, end) }],
+      })
+    }
   }
-  if (r.station) {
+  const rail = domestic ? RAIL[home.country] : undefined
+  if (r.station || km < 900) {
+    const trainH = km / 90 + 1
     out.push({
-      id: 'train', mode: 'train', title: nordic ? 'Train' : 'Train via Copenhagen and Hamburg', time: nordic ? '~6–18 h' : '~1.5–2 days', hours: nordic ? 12 : 36,
-      legs: nordic ? [`Stockholm → ${r.station.name}`] : ['Stockholm → Hamburg (EuroNight sleeper, or day trains via Copenhagen)', `Onward to ${r.station.name}`],
-      good: ['Lowest CO₂'], watch: nordic ? [] : ['Several connections: book a through ticket where you can'],
-      links: [nordic ? SJ : SEAT61, { label: 'Rome2Rio overview', url: rome2rio(r) }],
+      id: 'train', mode: 'train', title: domestic ? 'Train' : 'Train', time: trainH > 14 ? `~${Math.round(trainH)} h (1–2 days)` : `~${Math.round(trainH)} h`, hours: trainH,
+      legs: [`${from} → ${r.station?.name ?? r.name}`, ...(r.transfer ? [r.transfer] : [])],
+      good: ['Lowest CO₂'], watch: domestic ? [] : ['Several connections: book a through ticket where you can'],
+      links: [rail ?? TRAINLINE, domestic ? { label: 'Rome2Rio overview', url: rome2rio(r) } : SEAT61],
     })
   }
   const driveH = roadKm / 80
   out.push({
     id: 'car', mode: 'car', title: 'Drive', time: driveH > 14 ? `~${Math.round(driveH)} h driving (2 days)` : `~${Math.round(driveH)} h`, hours: driveH,
-    legs: [`About ${roadKm.toLocaleString('en')} km by road`],
-    good: ['All your gear, no luggage fees'], watch: nordic ? ['Winter tyres are required in winter conditions'] : ['Ferry or bridge to Denmark, then through Germany', 'Check vignettes and winter-tyre rules on the way'],
+    legs: [`About ${roadKm.toLocaleString('en')} km by road from ${from}`],
+    good: ['All your gear, no luggage fees'], watch: domestic ? ['Winter tyres or chains are required in winter conditions'] : ['Check vignettes, tolls and winter-tyre rules in each country'],
     links: [{ label: 'Route on Google Maps', url: gmaps(r) }],
   })
   out.push({
-    id: 'bus', mode: 'bus', title: nordic ? 'Ski bus' : 'Long-distance bus', time: nordic ? `~${Math.round(driveH + 1)} h` : '~30–45 h', hours: nordic ? driveH + 1 : 38,
-    legs: [nordic ? 'Ski buses run from Stockholm to the big Swedish and Norwegian resorts in season' : 'FlixBus with several changes'],
+    id: 'bus', mode: 'bus', title: domestic && (r.country === 'SE' || r.country === 'NO') ? 'Ski bus' : 'Long-distance bus', time: `~${Math.round(driveH * 1.3 + 1)} h`, hours: driveH * 1.3 + 1,
+    legs: [domestic && (r.country === 'SE' || r.country === 'NO') ? 'Ski buses run to the big Nordic resorts in season' : 'FlixBus or regional coaches, often with changes'],
     good: ['Usually the cheapest'], watch: ['Check ski bag rules'],
     links: [FLIX, { label: 'Rome2Rio overview', url: rome2rio(r) }],
   })
@@ -148,7 +167,8 @@ function generic(r: Resort, start?: string, end?: string): TravelOption[] {
 }
 
 export function travelOptions(r: Resort, start?: string, end?: string): TravelOption[] {
-  const list = r.id === 'alpedhuez' ? alpeDHuez(r, start, end) : generic(r, start, end)
+  // The Alpe d'Huez options were researched from Stockholm.
+  const list = r.id === 'alpedhuez' && homeAirport().code === 'ARN' ? alpeDHuez(r, start, end) : generic(r, start, end)
   return list.sort((a, b) => a.hours - b.hours)
 }
 
@@ -168,7 +188,7 @@ export function dateWarnings(r: Resort, start: string, end: string): string[] {
       if (d.getDay() === 6 && hit.length) out.push(`Saturday ${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} is a changeover day: avoid driving up or down the mountain that day if you can.`)
     }
   }
-  if (r.country === 'SE') {
+  if (r.country === 'SE' && getHome().country === 'SE') {
     const m = start.slice(5, 7)
     if (m === '02' || m === '03') out.push('Swedish sportlov (weeks 7–10, depending on the region) can make Swedish resorts very busy.')
   }

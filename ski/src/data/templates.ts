@@ -6,9 +6,9 @@ type G = [Discipline | 'shared', string, boolean, Status?, string?, string?]
 // [discipline, slot, essential, status, model, note]
 const GEAR: G[] = [
   // All mountain / freeride
-  ['allmountain', 'Skis', true, 'have', 'Atomic Bent 110', 'Freeride and all-mountain, 110 mm waist'],
+  ['allmountain', 'Skis', true],
   ['allmountain', 'Bindings', true, 'unknown'],
-  ['allmountain', 'Boots', true, 'missing', '', 'Wide feet (260 × 100 mm). Shortlist: Dalbello IL Moro Boss, Armada AR One 130 MV, K2 Revolve Pro. Tried Atomic Hawx Prime 130 S BOA: tight in the toes, would need a liner heat-mold.'],
+  ['allmountain', 'Boots', true, 'unknown', '', 'Get them fitted by a bootfitter; your foot width decides the last.'],
   ['allmountain', 'Poles', true, 'unknown'],
   ['allmountain', 'Back protector', false, 'unknown'],
   ['allmountain', 'Avalanche transceiver', true, 'unknown', '', 'Needed for any off-piste'],
@@ -17,13 +17,13 @@ const GEAR: G[] = [
   ['allmountain', 'Airbag backpack', false, 'unknown'],
   ['allmountain', 'Freeride backpack (25–30 L)', false, 'unknown'],
   // Park
-  ['park', 'Park skis (twin tip, ~85–95 mm, softer flex)', true, 'unknown', '', 'The Bent 110 works for natural hits, but a narrower twin tip is easier on rails and boxes'],
+  ['park', 'Park skis (twin tip, ~85–95 mm, softer flex)', true],
   ['park', 'Park bindings (high DIN, easy step-in)', true, 'unknown'],
   ['park', 'Park boots (flex ~100–120, more forgiving)', false, 'unknown'],
   ['park', 'Impact shorts', false, 'unknown'],
   ['park', 'Wrist guards / padded gloves', false, 'unknown'],
   // Touring
-  ['touring', 'Touring skis (or hybrid-binding setup on the Bent 110)', true, 'unknown'],
+  ['touring', 'Touring skis (or a hybrid binding on your all-mountain skis)', true],
   ['touring', 'Touring bindings (pin or hybrid, e.g. Shift)', true, 'unknown'],
   ['touring', 'Touring boots (walk mode, pin inserts)', true, 'unknown'],
   ['touring', 'Climbing skins', true, 'unknown'],
@@ -41,7 +41,7 @@ const GEAR: G[] = [
   ['shared', 'Helmet', true, 'unknown'],
   ['shared', 'Goggles', true, 'unknown'],
   ['shared', 'Low-light goggle lens', false, 'unknown'],
-  ['shared', 'Storage wax', false, 'have', 'Swix CH7 / CH8'],
+  ['shared', 'Storage wax', false],
   ['shared', 'Scraper, brush and waxing iron', false, 'unknown'],
   ['shared', 'Edge tuner', false, 'unknown'],
   ['shared', 'Ski bag (for flights)', false, 'unknown'],
@@ -102,9 +102,7 @@ export function seedClothing(): ClothingItem[] {
 
 export function seedProfile(): Profile {
   return {
-    id: 'me', updatedAt: 1, level: 'Expert', styles: ['freeride', 'piste', 'park'],
-    focus: 'Jumps: natural features, park and cliffs', home: 'Stockholm', footLength: 260, footWidth: 100,
-    favourites: ['stoten', 'idre', 'riksgransen', 'hemsedal', 'kittelfjall', 'hemavan'],
-    notes: 'Early-season glacier picks: Zermatt and Sölden. Christmas options: Stöten or Idre, Löfsdalen as a snow-reliable back-up, La Clusaz abroad.',
+    id: 'me', updatedAt: 1, level: 'Intermediate', styles: ['piste'], focus: '', home: '', footLength: null, footWidth: null,
+    favourites: [], notes: '',
   }
 }

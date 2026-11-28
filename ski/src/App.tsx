@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Scene, SECTION_SCENE } from './components/Scene'
 import { Toaster } from './components/ui'
-import { useBackend } from './lib/store'
+import { ARTIFACT } from './lib/artifactDb'
+import { CLOUD, useAuth } from './lib/cloud'
+import { live, useBackend, useStore } from './lib/store'
 import Clothing from './screens/Clothing'
 import Gear from './screens/Gear'
 import Home from './screens/Home'
 import Log from './screens/Log'
+import Login, { Brand } from './screens/Login'
+import Me from './screens/Me'
+import Onboarding from './screens/Onboarding'
 import Resorts from './screens/Resorts'
 import Shop from './screens/Shop'
 import Trips from './screens/Trips'
@@ -15,13 +21,29 @@ const TABS = [
   { id: 'log', label: 'Log', ico: '✎' },
   { id: 'gear', label: 'Gear', ico: '⛷' },
   { id: 'clothing', label: 'Clothing', ico: '❄' },
-  { id: 'shop', label: 'Shop', ico: '🛒' },
+  { id: 'shop', label: 'Shop', ico: '◎' },
   { id: 'resorts', label: 'Resorts', ico: '▲' },
 ] as const
 
 const readHash = () => location.hash.replace(/^#/, '') || 'home'
 
 export default function App() {
+  const auth = useAuth()
+  if (CLOUD && auth.state === 'loading') return <Splash />
+  if (CLOUD && (auth.state === 'signed-out' || auth.state === 'recovery')) return <Login recovery={auth.state === 'recovery'} />
+  return <Shell />
+}
+
+function Splash() {
+  return (
+    <div className="login">
+      <Scene place="riksgransen" className="login-scene" snow caption={false} />
+      <div className="splash"><Brand /></div>
+    </div>
+  )
+}
+
+function Shell() {
   const [route, setRoute] = useState(readHash)
   useEffect(() => {
     const on = () => {
@@ -35,17 +57,19 @@ export default function App() {
     location.hash = h
   }
   const backend = useBackend()
+  const profiles = useStore((s) => s.profile)
+  const profile = useMemo(() => live(profiles)[0], [profiles])
   const tripId = route.startsWith('trip-') ? route.slice(5) : null
   const section = tripId ? 'trips' : route
+  const scene = SECTION_SCENE[section] ?? 'montblanc'
+
+  if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
 
   return (
     <>
       <header className="top">
         <div className="top-in">
-          <a className="brand" href="#home">
-            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 54 24 18l9 13 7-9 22 32z" fill="currentColor" opacity="0.9" /><path d="M24 18l-6 10 6-3 5 4z" fill="#9cc3e6" /></svg>
-            Ski Base
-          </a>
+          <a className="brand-link" href="#home" aria-label="Ski Base home"><Brand /></a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
               <a key={t.id} href={`#${t.id}`} aria-current={section === t.id ? 'page' : undefined}>
@@ -54,19 +78,31 @@ export default function App() {
               </a>
             ))}
           </nav>
+          <span className="save-state" role="status" aria-live="polite">
+            {backend.saving ? 'Saving…' : backend.state === 'offline' ? 'Offline' : ''}
+          </span>
+          <a className="me" href="#profile" aria-label="Your profile" aria-current={section === 'profile' ? 'page' : undefined}>
+            {(profile?.name?.trim()[0] ?? '☺').toUpperCase()}
+          </a>
         </div>
       </header>
-      <main>
-        {backend.state === 'loading' && <div className="banner">Loading your ski data…</div>}
-        {(backend.state === 'offline' || backend.state === 'error') && <div className="banner error">{backend.message}</div>}
-        {section === 'trips' ? <Trips tripId={tripId} go={go} />
-          : section === 'log' ? <Log />
-          : section === 'gear' ? <Gear />
-          : section === 'clothing' ? <Clothing />
-          : section === 'resorts' ? <Resorts go={go} />
-          : section === 'shop' ? <Shop />
-          : <Home go={go} />}
-      </main>
+      <div className="page">
+        <div className="page-scene" aria-hidden="true">
+          <Scene key={scene} place={scene} snow caption />
+        </div>
+        <main>
+          {backend.state === 'loading' && <div className="banner">Loading your ski data…</div>}
+          {(backend.state === 'offline' || backend.state === 'error') && <div className="banner error">{backend.message}</div>}
+          {section === 'trips' ? <Trips tripId={tripId} go={go} />
+            : section === 'log' ? <Log />
+            : section === 'gear' ? <Gear />
+            : section === 'clothing' ? <Clothing />
+            : section === 'resorts' ? <Resorts go={go} />
+            : section === 'shop' ? <Shop />
+            : section === 'profile' ? <Me />
+            : <Home go={go} />}
+        </main>
+      </div>
       <Toaster />
     </>
   )

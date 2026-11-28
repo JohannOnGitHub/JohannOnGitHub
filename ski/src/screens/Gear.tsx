@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Seg, STATUS, StatusSelect, toast } from '../components/ui'
-import { live, newId, remove, upsert, useStore } from '../lib/store'
+import { deleteWithUndo, Swipe } from '../components/Swipe'
+import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
 import type { Discipline, GearItem, Status } from '../lib/types'
 
@@ -77,6 +78,7 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
   const [open, setOpen] = useState(false)
   const set = (p: Partial<GearItem>) => upsert('gear', { ...g, ...p })
   return (
+    <Swipe onDelete={() => deleteWithUndo('gear', g, `${g.slot} removed`)}>
     <div className="item">
       <div>
         <div className="name">
@@ -105,11 +107,12 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
           <div className="field"><label className="label" htmlFor={`n-${g.id}`}>Notes (size, age, where to buy, price)</label><textarea id={`n-${g.id}`} value={g.note} onChange={(e) => set({ note: e.target.value })} /></div>
           <div className="row">
             <label className="row small"><input type="checkbox" style={{ width: 'auto' }} checked={g.essential} onChange={(e) => set({ essential: e.target.checked })} /> Essential for this kind of skiing</label>
-            <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => { remove('gear', g.id); toast('Item removed') }}>Remove item</button>
+            <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo('gear', g, `${g.slot} removed`)}>Remove item</button>
           </div>
         </div>
       )}
     </div>
+    </Swipe>
   )
 }
 

@@ -85,22 +85,28 @@ export function daysBetween(a: string, b: string) {
   return Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 864e5)
 }
 
-let toastFn: ((s: string) => void) | null = null
-export function toast(s: string) {
-  toastFn?.(s)
+type Toast = { text: string; undo?: () => void }
+let toastFn: ((t: Toast) => void) | null = null
+export function toast(s: string, undo?: () => void) {
+  toastFn?.({ text: s, undo })
 }
 export function Toaster() {
-  const [msg, setMsg] = useState<string | null>(null)
+  const [msg, setMsg] = useState<Toast | null>(null)
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>
-    toastFn = (s) => {
-      setMsg(s)
+    toastFn = (m) => {
+      setMsg(m)
       clearTimeout(t)
-      t = setTimeout(() => setMsg(null), 2400)
+      t = setTimeout(() => setMsg(null), m.undo ? 5000 : 2400)
     }
     return () => {
       toastFn = null
     }
   }, [])
-  return msg ? <div className="toast" role="status">{msg}</div> : null
+  return msg ? (
+    <div className="toast" role="status">
+      <span>{msg.text}</span>
+      {msg.undo && <button type="button" onClick={() => { msg.undo!(); setMsg(null) }}>Undo</button>}
+    </div>
+  ) : null
 }

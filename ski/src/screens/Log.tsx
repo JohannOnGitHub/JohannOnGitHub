@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
 import { resortById, RESORTS } from '../data/resorts'
-import { live, newId, remove, upsert, useStore } from '../lib/store'
-import { addPhoto, safeSrc, type Photo } from '../lib/photos'
+import { live, newId, upsert, useStore } from '../lib/store'
+import { deleteWithUndo, Swipe } from '../components/Swipe'
+import { addPhoto, usePhotoSrc, type Photo } from '../lib/photos'
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
 
 /** Ski seasons run July–June: 2026-12-03 is in "2026/27". */
@@ -82,7 +83,9 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
   const r = resortById(d.resortId)
   const [y, m, dd] = d.date.split('-')
   const meta = [d.maxSpeed != null && `${d.maxSpeed} km/h top`, d.newSnow != null && `${d.newSnow} cm new`, d.temp != null && `${d.temp} °C`, VIS[d.visibility]].filter(Boolean)
+  const del = () => deleteWithUndo('days', d, 'Day deleted')
   return (
+    <Swipe onDelete={del}>
     <article className="day" style={{ ['--c' as string]: d.types[0] ? TYPE_COLOR[d.types[0]] : 'var(--line)' }}>
       <div className="date"><b className="num">{Number(dd)}</b><span>{new Date(`${y}-${m}-15`).toLocaleString('en', { month: 'short' })} {y}</span></div>
       <div className="main">
@@ -100,7 +103,7 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
         <span className="stars" aria-label={d.rating ? `${d.rating} of 5` : 'Not rated'}>{d.rating ? '★'.repeat(d.rating) + '☆'.repeat(5 - d.rating) : '–'}</span>
         {confirm ? (
           <div className="row">
-            <button type="button" className="danger" onClick={() => { remove('days', d.id); toast('Day deleted') }}>Delete</button>
+            <button type="button" className="danger" onClick={del}>Delete</button>
             <button type="button" className="quiet" onClick={() => setConfirm(false)}>Keep</button>
           </div>
         ) : (
@@ -111,6 +114,7 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
         )}
       </div>
     </article>
+    </Swipe>
   )
 }
 
@@ -121,13 +125,13 @@ function PhotoStrip({ photos }: { photos: Photo[] }) {
       <div className="photos">
         {photos.map((p) => (
           <button key={p.id} type="button" className="thumb" onClick={() => setOpen(p)} aria-label="Open photo">
-            <img src={safeSrc(p.url)} alt="" loading="lazy" />
+            <Img url={p.url} lazy />
           </button>
         ))}
       </div>
       {open && (
         <div className="lightbox" role="dialog" aria-label="Photo" onClick={() => setOpen(null)}>
-          <img src={safeSrc(open.url)} alt="" />
+          <Img url={open.url} />
           <button type="button" className="quiet" onClick={() => setOpen(null)}>Close</button>
         </div>
       )}
@@ -188,7 +192,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
         <div className="photos">
           {(f.photos ?? []).map((p) => (
             <span key={p.id} className="thumb">
-              <img src={safeSrc(p.url)} alt="" />
+              <Img url={p.url} />
               <button type="button" className="thumb-x" aria-label="Remove photo" onClick={() => set({ photos: (f.photos ?? []).filter((x) => x.id !== p.id) })}>×</button>
             </span>
           ))}
@@ -221,4 +225,9 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
       </div>
     </form>
   )
+}
+
+function Img({ url, lazy }: { url: string; lazy?: boolean }) {
+  const src = usePhotoSrc(url)
+  return src ? <img src={src} alt="" loading={lazy ? 'lazy' : undefined} /> : null
 }
