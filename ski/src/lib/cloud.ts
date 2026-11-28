@@ -88,12 +88,11 @@ function sink(userId: string) {
 let loadedFor: string | null = null
 if (supabase) {
   supabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      setAuth({ state: 'recovery', email: session?.user.email ?? undefined, userId: session?.user.id })
-      return
-    }
+    // A password-reset link signs you in and asks for a new password. Stay on that form
+    // until the new password is saved, whatever other events arrive meanwhile.
+    const recovering = event === 'PASSWORD_RECOVERY' || (auth.state === 'recovery' && event !== 'SIGNED_OUT' && event !== 'USER_UPDATED')
     if (session?.user) {
-      setAuth({ state: 'signed-in', email: session.user.email ?? undefined, userId: session.user.id })
+      setAuth({ state: recovering ? 'recovery' : 'signed-in', email: session.user.email ?? undefined, userId: session.user.id })
       if (loadedFor !== session.user.id) {
         loadedFor = session.user.id
         void loadUser(session.user.id)
