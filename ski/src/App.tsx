@@ -15,8 +15,8 @@ const TABS = [
   { id: 'log', label: 'Log', ico: '✎' },
   { id: 'gear', label: 'Gear', ico: '⛷' },
   { id: 'clothing', label: 'Clothing', ico: '❄' },
-  { id: 'resorts', label: 'Resorts', ico: '▲' },
   { id: 'shop', label: 'Shop', ico: '🛒' },
+  { id: 'resorts', label: 'Resorts', ico: '▲' },
 ] as const
 
 const readHash = () => location.hash.replace(/^#/, '') || 'home'
