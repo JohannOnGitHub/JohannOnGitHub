@@ -457,7 +457,7 @@ export function setCustomResorts(list: CustomResort[]) {
   for (const c of list) {
     if (c.deleted) continue
     RESORTS.push({
-      id: c.id, name: c.name || 'Unnamed resort', country: c.country, region: c.region || '',
+      id: c.id, name: c.name || 'Unnamed resort', country: c.country as Country, region: c.region || '',
       lat: c.lat ?? NaN, lon: c.lon ?? NaN, base: c.base ?? 0, top: c.top ?? 0, km: c.km ?? 0,
       tags: c.tags.filter((t): t is Tag => t in TAGS), season: '', about: c.notes, web: c.web, passUrl: c.web,
       avalanche: { kind: 'link', label: 'Look up the regional avalanche bulletin', url: 'https://www.avalanches.org/' },
@@ -470,6 +470,14 @@ export const resortById = (id: string | null | undefined) => RESORTS.find((x) =>
 
 export const COUNTRY_NAMES: Record<Country, string> = { SE: 'Sweden', NO: 'Norway', FR: 'France', CH: 'Switzerland', AT: 'Austria', IT: 'Italy', DE: 'Germany' }
 export const FLAG: Record<Country, string> = { SE: '🇸🇪', NO: '🇳🇴', FR: '🇫🇷', CH: '🇨🇭', AT: '🇦🇹', IT: '🇮🇹', DE: '🇩🇪' }
+// Your own resorts can be in any country: look those up by ISO code.
+const regionNames = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames(['en'], { type: 'region' }) : null
+const flagFor = (c: string) => (/^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((ch) => 0x1f1a5 + ch.charCodeAt(0))) : '')
+for (const [obj, fill] of [[COUNTRY_NAMES, (c: string) => regionNames?.of(c) ?? c], [FLAG, flagFor]] as const) {
+  Object.setPrototypeOf(obj, new Proxy({}, { get: (_t, k) => (typeof k === 'string' ? fill(k) : undefined) }))
+}
+/** Countries that have at least one resort, built-in or yours. */
+export const resortCountries = () => [...new Set(RESORTS.map((r) => r.country))].sort((a, b) => COUNTRY_NAMES[a].localeCompare(COUNTRY_NAMES[b]))
 
 /** Great-circle distance in km. */
 export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number) {

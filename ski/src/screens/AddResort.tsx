@@ -1,6 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../components/ui'
-import { COUNTRY_NAMES, FLAG, RESORTS, TAGS, type Country, type Tag } from '../data/resorts'
+import { COUNTRY_NAMES, FLAG, RESORTS, TAGS, type Tag } from '../data/resorts'
+import { getHome } from '../data/home'
+import { SKI_COUNTRIES } from '../lib/visited'
+import { findSkiAreas, resortFor, type SkiArea } from '../lib/places'
+import { matchResort, sameness } from '../lib/canonical'
 import { newId, upsert, useStore } from '../lib/store'
 
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -8,7 +12,7 @@ const numOrNull = (v: string) => (v.trim() === '' || !isFinite(Number(v)) ? null
 
 /** Form to add your own resort. It is saved with your data and appears on the Resorts tab. */
 export function AddResortForm({ initialName = '', onDone }: { initialName?: string; onDone: (id: string | null) => void }) {
-  const [f, setF] = useState({ name: initialName, country: 'SE' as Country, region: '', base: '', top: '', km: '', lat: '', lon: '', web: '', notes: '', tags: [] as Tag[] })
+  const [f, setF] = useState({ name: initialName, country: getHome().country || 'SE', region: '', base: '', top: '', km: '', lat: '', lon: '', web: '', notes: '', tags: [] as Tag[] })
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
   return (
     <form
@@ -20,7 +24,7 @@ export function AddResortForm({ initialName = '', onDone }: { initialName?: stri
           toast('Give the resort a name')
           return
         }
-        const exists = RESORTS.find((r) => norm(r.name) === norm(f.name.trim()))
+        const exists = matchResort(f.name.trim())
         if (exists) {
           toast(`${exists.name} is already in the list`)
           onDone(exists.id)
@@ -40,8 +44,8 @@ export function AddResortForm({ initialName = '', onDone }: { initialName?: stri
       <div className="fields">
         <div className="field"><label className="label" htmlFor="ar-name">Name</label><input id="ar-name" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Orsa Grönklitt" /></div>
         <div className="field"><label className="label" htmlFor="ar-country">Country</label>
-          <select id="ar-country" value={f.country} onChange={(e) => set({ country: e.target.value as Country })}>
-            {(Object.keys(COUNTRY_NAMES) as Country[]).map((c) => <option key={c} value={c}>{FLAG[c]} {COUNTRY_NAMES[c]}</option>)}
+          <select id="ar-country" value={f.country} onChange={(e) => set({ country: e.target.value })}>
+            {SKI_COUNTRIES.map((c) => <option key={c} value={c}>{FLAG[c as never]} {COUNTRY_NAMES[c as never]}</option>)}
           </select>
         </div>
         <div className="field"><label className="label" htmlFor="ar-region">Region</label><input id="ar-region" value={f.region} onChange={(e) => set({ region: e.target.value })} placeholder="Dalarna" /></div>
@@ -76,7 +80,9 @@ export function ResortPicker({ selected, onPick, label }: { selected: string[]; 
   const box = useRef<HTMLDivElement>(null)
   const matches = useMemo(() => {
     const n = norm(q.trim())
-    return RESORTS.filter((r) => !selected.includes(r.id) && (!n || norm(`${r.name} ${r.area ?? ''} ${r.region} ${COUNTRY_NAMES[r.country]}`).includes(n))).slice(0, 8)
+    const fuzzy = n ? matchResort(q.trim()) : undefined
+    const list = RESORTS.filter((r) => !selected.includes(r.id) && r.id !== fuzzy?.id && (!n || norm(`${r.name} ${r.area ?? ''} ${r.region} ${COUNTRY_NAMES[r.country]}`).includes(n)))
+    return [...(fuzzy && !selected.includes(fuzzy.id) ? [fuzzy] : []), ...list].slice(0, 8)
   }, [q, selected])
   const options = [...matches.map((r) => ({ id: r.id, text: `${FLAG[r.country]} ${r.name}`, sub: r.region })), ...(q.trim() ? [{ id: '__add', text: `+ Add “${q.trim()}” as a new resort`, sub: '' }] : [])]
   const choose = (id: string) => {
@@ -118,6 +124,86 @@ export function ResortPicker({ selected, onPick, label }: { selected: string[]; 
             <li key={o.id} id={`rp-${i}`} role="option" aria-selected={i === hi} className={o.id === '__add' ? 'add' : ''}
               onMouseDown={(e) => { e.preventDefault(); choose(o.id) }} onMouseEnter={() => setHi(i)}>
               <span>{o.text}</span>{o.sub && <span className="muted small">{o.sub}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Where you skied: search the resorts, or type a new place. Other spellings find the resort we
+ * know ("Les 2 Alps" → Les Deux Alpes); a new place is looked up in OpenStreetMap's ski areas
+ * and added to your resorts under its official name.
+ */
+export function PlacePicker({ value, onPick, id = 'place-picker' }: { value: string | null; onPick: (resortId: string) => void; id?: string }) {
+  useStore((s) => s.resorts)
+  const current = RESORTS.find((r) => r.id === value)
+  const [q, setQ] = useState(current?.name ?? '')
+  const [open, setOpen] = useState(false)
+  const [hi, setHi] = useState(0)
+  const [found, setFound] = useState<{ q: string; areas: SkiArea[] | null }>({ q: '', areas: null })
+  const box = useRef<HTMLDivElement>(null)
+  const name = q.trim()
+  const n = norm(name)
+  const matches = useMemo(() => {
+    if (!n) return []
+    const fuzzy = matchResort(name)
+    const sub = RESORTS.filter((r) => norm(`${r.name} ${r.area ?? ''} ${r.region}`).includes(n))
+    return [...(fuzzy ? [fuzzy] : []), ...sub.filter((r) => r.id !== fuzzy?.id)].slice(0, 6)
+  }, [n, name])
+  const known = matches.length > 0 && sameness(name, matches[0].name) >= 0.85
+  useEffect(() => {
+    if (!open || n.length < 3 || current?.name === q) return
+    let alive = true
+    const t = setTimeout(() => void findSkiAreas(name).then((areas) => alive && setFound({ q: name, areas })), 300)
+    return () => { alive = false; clearTimeout(t) }
+  }, [q, n, name, open, current?.name])
+  const areas = known ? [] : (found.q === name ? found.areas : null)?.filter((a) => !matchResort(a.name)) ?? null
+  type Opt = { key: string; text: string; sub: string; add?: boolean; pick: () => void }
+  const options: Opt[] = [
+    ...matches.map((r, i) => ({ key: r.id, text: `${FLAG[r.country]} ${r.name}`, sub: i === 0 && known && norm(r.name) !== n ? `Same resort as “${name}”` : r.custom ? 'Your resort' : r.region, pick: () => choose(r.id, r.name) })),
+    ...(areas ?? []).slice(0, 4).map((a) => ({ key: `${a.name}|${a.lat}`, text: `⛷ ${a.name}`, sub: `Ski area · ${[a.town, a.region, COUNTRY_NAMES[a.country as never]].filter(Boolean).join(', ')}`, add: true, pick: () => pickNew(name, a) })),
+    ...(name && !known ? [{ key: '__typed', text: `+ Add “${name}” as typed`, sub: areas === null ? 'Looking for it on the map…' : areas.length ? 'If it is none of the above' : 'Not found as a ski area on the map', add: true, pick: () => pickNew(name, null) }] : []),
+  ]
+  function pickNew(typed: string, area: SkiArea | null) {
+    const r = resortFor(typed, area)
+    choose(r.id, r.name)
+    toast(r.isNew ? `${r.name} added to your resorts` : `That's ${r.name}`)
+  }
+  function choose(rid: string, label: string) {
+    onPick(rid)
+    setQ(label)
+    setOpen(false)
+    setHi(0)
+  }
+  return (
+    <div className="combo" ref={box} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <input
+        id={id}
+        type="search"
+        role="combobox"
+        autoComplete="off"
+        aria-expanded={open && options.length > 0}
+        aria-controls={`${id}-list`}
+        placeholder="Resort or ski hill, e.g. Hammarbybacken"
+        value={q}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0) }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, options.length - 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)) }
+          else if (e.key === 'Enter' && open && options[hi]) { e.preventDefault(); options[hi].pick() }
+          else if (e.key === 'Escape') setOpen(false)
+        }}
+      />
+      {open && options.length > 0 && (
+        <ul className="combo-list" id={`${id}-list`} role="listbox">
+          {options.map((o, i) => (
+            <li key={o.key} role="option" aria-selected={i === hi} className={o.add ? 'add' : ''}
+              onMouseDown={(e) => { e.preventDefault(); o.pick() }} onMouseEnter={() => setHi(i)}>
+              <span>{o.text}</span><span className="muted small">{o.sub}</span>
             </li>
           ))}
         </ul>

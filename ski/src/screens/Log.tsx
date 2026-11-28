@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
-import { resortById, RESORTS } from '../data/resorts'
+import { resortById } from '../data/resorts'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { addPhoto, usePhotoSrc, type Photo } from '../lib/photos'
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
-import { countryName, defaultCountry, flagOf, SKI_COUNTRIES, visited } from '../lib/visited'
+import { countryName, flagOf, visited } from '../lib/visited'
+import { PlacePicker } from './AddResort'
 
 /** Ski seasons run July–June: 2026-12-03 is in "2026/27". */
 export const seasonOf = (date: string) => {
@@ -154,12 +155,12 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
       className="panel"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!f.date || (!f.resortId && !f.place.trim())) {
-          toast('Add a date and a place')
+        if (!f.date || !f.resortId) {
+          toast('Add a date and pick where you skied')
           return
         }
         const resort = resortById(f.resortId)
-        upsert('days', { ...f, place: resort ? resort.name : f.place.trim(), country: resort ? undefined : (f.country ?? defaultCountry()), id: initial?.id ?? newId('d'), updatedAt: 0 } as SkiDay)
+        upsert('days', { ...f, place: resort ? resort.name : f.place.trim(), id: initial?.id ?? newId('d'), updatedAt: 0 } as SkiDay)
         toast(initial ? 'Changes saved' : 'Day saved')
         setF(blank())
         onDone()
@@ -168,20 +169,9 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
       <h2>{initial ? 'Edit day' : 'Log a day'}</h2>
       <div className="fields">
         <div className="field"><label className="label" htmlFor="f-date">Date</label><input id="f-date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} required /></div>
-        <div className="field"><label className="label" htmlFor="f-resort">Resort</label>
-          <select id="f-resort" value={f.resortId ?? ''} onChange={(e) => set({ resortId: e.target.value || null })}>
-            <option value="">Other place…</option>
-            {RESORTS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+        <div className="field"><label className="label" htmlFor="f-where">Where</label>
+          <PlacePicker id="f-where" value={f.resortId} onPick={(id) => set({ resortId: id })} />
         </div>
-        {!f.resortId && <div className="field"><label className="label" htmlFor="f-place">Place</label><input id="f-place" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder="Hammarbybacken" /></div>}
-        {!f.resortId && (
-          <div className="field"><label className="label" htmlFor="f-country">Country</label>
-            <select id="f-country" value={f.country ?? defaultCountry()} onChange={(e) => set({ country: e.target.value })}>
-              {SKI_COUNTRIES.map((c) => <option key={c} value={c}>{flagOf(c)} {countryName(c)}</option>)}
-            </select>
-          </div>
-        )}
       </div>
       <div className="field"><span className="label">Type of skiing</span><Chips label="Type of skiing" options={SKI_TYPE} value={f.types} onToggle={toggle} /></div>
       <div className="fields">

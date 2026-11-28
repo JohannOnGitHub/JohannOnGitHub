@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Seg, useAsync } from '../components/ui'
-import { COUNTRY_NAMES, FLAG, RESORTS, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
+import { COUNTRY_NAMES, FLAG, RESORTS, resortCountries, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
 import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummary } from '../lib/conditions'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { AddResortForm } from './AddResort'
@@ -57,7 +57,7 @@ export default function Resorts({ go }: { go: (h: string) => void }) {
           <input id="r-search" type="search" aria-label="Search resorts" placeholder="Search: Vars, Dolomites, Sälen…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} />
           <select id="r-country" aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value as Country | 'all')} style={{ width: 'auto' }}>
             <option value="all">All countries</option>
-            {(Object.keys(COUNTRY_NAMES) as Country[]).map((c) => <option key={c} value={c}>{FLAG[c]} {COUNTRY_NAMES[c]}</option>)}
+            {resortCountries().map((c) => <option key={c} value={c}>{FLAG[c]} {COUNTRY_NAMES[c]}</option>)}
           </select>
           <select id="r-depth" aria-label="Average snow depth" value={minDepth} onChange={(e) => setMinDepth(Number(e.target.value))} style={{ width: 'auto' }}>
             {DEPTHS.map((d) => <option key={d} value={d}>{d ? `Avg snow depth ${d}+ cm` : 'Any snow depth'}</option>)}

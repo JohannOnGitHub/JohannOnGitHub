@@ -4,6 +4,7 @@ import { Toaster } from './components/ui'
 import { ARTIFACT } from './lib/artifactDb'
 import { CLOUD, useAuth } from './lib/cloud'
 import { live, useBackend, useStore } from './lib/store'
+import { tidyPlaces } from './lib/places'
 import Clothing from './screens/Clothing'
 import Gear from './screens/Gear'
 import Home from './screens/Home'
@@ -62,6 +63,12 @@ function Shell() {
   const tripId = route.startsWith('trip-') ? route.slice(5) : null
   const section = tripId ? 'trips' : route
   const scene = SECTION_SCENE[section] ?? 'montblanc'
+  const days = useStore((s) => s.days)
+  const myResorts = useStore((s) => s.resorts)
+  const ready = backend.state === 'ready' || backend.state === 'local'
+  useEffect(() => {
+    if (ready) void tidyPlaces()
+  }, [ready, days, myResorts])
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
 
