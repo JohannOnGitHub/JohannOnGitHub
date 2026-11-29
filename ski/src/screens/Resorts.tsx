@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Seg, useAsync } from '../components/ui'
 import { COUNTRY_NAMES, FLAG, RESORTS, resortCountries, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
 import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummary } from '../lib/conditions'
-import { live, newId, upsert, useStore } from '../lib/store'
+import { getState, live, newId, upsert, useStore } from '../lib/store'
+import { deleteWithUndo } from '../components/Swipe'
 import { AddResortForm } from './AddResort'
 import { fromHomeKm, getHome } from '../data/home'
 import { liftMapUrl, seasonStatus, webcamUrl } from '../lib/season'
@@ -90,7 +91,11 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
   const d = dKm(r)
   const dist = isFinite(d) ? Math.round(d / 10) * 10 : null
   const maxVert = Math.max(...RESORTS.map((x) => x.top - x.base))
+  const [editing, setEditing] = useState(false)
+  const [confirm, setConfirm] = useState(false)
   const season = seasonStatus(r)
+  const mine = r.custom ? live(getState().resorts).find((x) => x.id === r.id) : undefined
+  if (mine && editing) return <article className="resort"><AddResortForm initial={mine} onDone={() => setEditing(false)} /></article>
   const map = liftMapUrl(r)
   return (
     <article className="resort">
@@ -133,6 +138,17 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
         >
           Plan a trip
         </button>
+        {mine && (confirm ? (
+          <span className="row" style={{ gap: 6 }}>
+            <button type="button" className="danger" onClick={() => { setConfirm(false); deleteWithUndo('resorts', mine, `${mine.name} deleted`) }}>Delete</button>
+            <button type="button" className="quiet" onClick={() => setConfirm(false)}>Keep</button>
+          </span>
+        ) : (
+          <span className="row" style={{ gap: 0 }}>
+            <button type="button" className="link" onClick={() => setEditing(true)}>Edit</button>
+            <button type="button" className="link" onClick={() => setConfirm(true)}>Delete</button>
+          </span>
+        ))}
         <span className="resort-links">
           {map && <a className="small" href={map} target="_blank" rel="noreferrer">Lift map ↗</a>}
           <a className="small" href={webcamUrl(r)} target="_blank" rel="noreferrer">Webcams ↗</a>

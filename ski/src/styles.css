@@ -543,3 +543,5 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .open-state.is-closed { color: var(--muted); background: var(--sunken); }
 .resort-links { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
 .combo-list { background: var(--surface-solid); z-index: 25; }
+/* An open search list must sit above everything below its panel (frosted panels each stack on their own). */
+.panel:has(.combo-list), form:has(.combo-list), .resort:has(.combo-list) { position: relative; z-index: 30; }

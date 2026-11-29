@@ -5,14 +5,19 @@ import { getHome } from '../data/home'
 import { SKI_COUNTRIES } from '../lib/visited'
 import { findSkiAreas, resortFor, type SkiArea } from '../lib/places'
 import { matchResort, sameness } from '../lib/canonical'
-import { newId, upsert, useStore } from '../lib/store'
+import { getState, live, newId, upsert, useStore } from '../lib/store'
+import type { CustomResort } from '../lib/types'
 
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const numOrNull = (v: string) => (v.trim() === '' || !isFinite(Number(v)) ? null : Number(v))
 
-/** Form to add your own resort. It is saved with your data and appears on the Resorts tab. */
-export function AddResortForm({ initialName = '', onDone }: { initialName?: string; onDone: (id: string | null) => void }) {
-  const [f, setF] = useState({ name: initialName, country: getHome().country || 'SE', region: '', base: '', top: '', km: '', lat: '', lon: '', web: '', notes: '', tags: [] as Tag[] })
+const str = (n: number | null | undefined) => (n == null ? '' : String(n))
+
+/** Form to add your own resort, or edit one you added (`initial`). It shows on the Resorts tab. */
+export function AddResortForm({ initialName = '', initial, onDone }: { initialName?: string; initial?: CustomResort; onDone: (id: string | null) => void }) {
+  const [f, setF] = useState(() => initial
+    ? { name: initial.name, country: initial.country, region: initial.region, base: str(initial.base), top: str(initial.top), km: str(initial.km), lat: str(initial.lat), lon: str(initial.lon), web: initial.web, notes: initial.notes, tags: initial.tags.filter((t): t is Tag => t in TAGS) }
+    : { name: initialName, country: getHome().country || 'SE', region: '', base: '', top: '', km: '', lat: '', lon: '', web: '', notes: '', tags: [] as Tag[] })
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
   return (
     <form
@@ -24,28 +29,29 @@ export function AddResortForm({ initialName = '', onDone }: { initialName?: stri
           toast('Give the resort a name')
           return
         }
-        const exists = matchResort(f.name.trim())
-        if (exists) {
+        const exists = matchResort(f.name.trim(), initial?.id)
+        if (exists && !(initial && exists.id === initial.id)) {
           toast(`${exists.name} is already in the list`)
-          onDone(exists.id)
+          if (!initial) onDone(exists.id)
           return
         }
-        const id = newId('custom')
+        const id = initial?.id ?? newId('custom')
         upsert('resorts', {
           id, updatedAt: 0, name: f.name.trim(), country: f.country, region: f.region.trim(),
           base: numOrNull(f.base), top: numOrNull(f.top), km: numOrNull(f.km), lat: numOrNull(f.lat), lon: numOrNull(f.lon),
           web: /^https:\/\//.test(f.web.trim()) ? f.web.trim() : '', notes: f.notes.trim(), tags: f.tags,
         })
-        toast(`${f.name.trim()} added to your resorts`)
+        toast(initial ? `${f.name.trim()} saved` : `${f.name.trim()} added to your resorts`)
+        if (initial) for (const d of live(getState().days)) if (d.resortId === id && d.place !== f.name.trim()) upsert('days', { ...d, place: f.name.trim() })
         onDone(id)
       }}
     >
-      <h3>Add a resort</h3>
+      <h3>{initial ? `Edit ${initial.name}` : 'Add a resort'}</h3>
       <div className="fields">
         <div className="field"><label className="label" htmlFor="ar-name">Name</label><input id="ar-name" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Orsa Grönklitt" /></div>
         <div className="field"><label className="label" htmlFor="ar-country">Country</label>
           <select id="ar-country" value={f.country} onChange={(e) => set({ country: e.target.value })}>
-            {SKI_COUNTRIES.map((c) => <option key={c} value={c}>{FLAG[c as never]} {COUNTRY_NAMES[c as never]}</option>)}
+            {[...new Set([...SKI_COUNTRIES, f.country])].map((c) => <option key={c} value={c}>{FLAG[c as never]} {COUNTRY_NAMES[c as never]}</option>)}
           </select>
         </div>
         <div className="field"><label className="label" htmlFor="ar-region">Region</label><input id="ar-region" value={f.region} onChange={(e) => set({ region: e.target.value })} placeholder="Dalarna" /></div>
@@ -65,7 +71,7 @@ export function AddResortForm({ initialName = '', onDone }: { initialName?: stri
       </div>
       <div className="field"><label className="label" htmlFor="ar-notes">Notes</label><input id="ar-notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="What it's like, who you go with…" /></div>
       <p className="note">Leave out what you don't know. With a position, Claude can add forecasts and snow history for it.</p>
-      <div className="row"><button type="submit">Add resort</button><button type="button" className="quiet" onClick={() => onDone(null)}>Cancel</button></div>
+      <div className="row"><button type="submit">{initial ? 'Save' : 'Add resort'}</button><button type="button" className="quiet" onClick={() => onDone(null)}>Cancel</button></div>
     </form>
   )
 }
