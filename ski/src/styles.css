@@ -610,3 +610,20 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
   .guide-art { width: 72px; height: 72px; }
   .layer .guide-art { width: 80px; height: 80px; }
 }
+
+/* ---------- Feedback ---------- */
+.fb-btn { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; flex: none; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); color: #eaf3fb; }
+.fb-btn svg { width: 18px; height: 18px; }
+.panel .fb-btn { background: var(--accent); color: var(--accent-ink); border: 0; }
+.sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(5, 14, 26, 0.55); display: grid; align-items: end; justify-items: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 640px) { .sheet-back { align-items: center; } }
+.sheet { color: var(--ink); text-align: left; font-weight: 400; width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--surface-solid); border-radius: 20px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); }
+.sheet textarea { font-size: 16px; min-height: 110px; }
+.fb-shots { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-add { display: grid; place-items: center; align-content: center; gap: 0; font-size: 1.4rem; }
+.fb-add .small { font-size: 0.68rem; }
+.fb-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--bad); color: #fff; font: 700 0.75rem var(--f-body); vertical-align: middle; margin-left: 6px; }
+.fb-item { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--sunken); }
+.fb-item.is-done { opacity: 0.6; }
+.fb-bug { color: var(--bad); }
+.fb-idea { color: var(--good); }

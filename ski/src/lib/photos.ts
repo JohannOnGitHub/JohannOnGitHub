@@ -14,7 +14,7 @@ function getAssets(): Promise<Assets | null> {
   return assetsP
 }
 
-async function resize(file: File, max: number, quality: number): Promise<Blob> {
+export async function resize(file: File, max: number, quality: number): Promise<Blob> {
   const bmp = await createImageBitmap(file)
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')

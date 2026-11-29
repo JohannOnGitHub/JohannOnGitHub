@@ -5,11 +5,15 @@ import { ARTIFACT } from '../lib/artifactDb'
 import { CLOUD, signOut, useAuth } from '../lib/cloud'
 import { exportJson, importJson, live, upsert, useStore } from '../lib/store'
 import { ProfileCard } from './Profile'
+import { FeedbackButton, FeedbackInbox } from '../components/Feedback'
+import { isAdmin } from '../lib/feedback'
+import { useAsync } from '../components/ui'
 
 export default function Me() {
   const auth = useAuth()
   const all = useStore((s) => s.profile)
   const p = useMemo(() => live(all)[0], [all])
+  const admin = useAsync(CLOUD ? 'is-admin' : null, isAdmin)
   return (
     <>
       <div className="head">
@@ -57,6 +61,13 @@ export default function Me() {
           {CLOUD && <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => void signOut()}>Sign out</button>}
         </div>
       </section>
+      {CLOUD && (
+        <section className="panel">
+          <div className="between"><h2>Feedback</h2><FeedbackButton /></div>
+          <p className="small muted">Something not working, or an idea for the app? Tap the speech bubble here or at the top of any page to send it, with screenshots.</p>
+        </section>
+      )}
+      {admin.data && <FeedbackInbox />}
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Scene, SECTION_SCENE } from './components/Scene'
 import { Toaster } from './components/ui'
+import { FeedbackButton } from './components/Feedback'
 import { ARTIFACT } from './lib/artifactDb'
 import { CLOUD, useAuth } from './lib/cloud'
 import { live, useBackend, useStore } from './lib/store'
@@ -97,6 +98,7 @@ function Shell() {
           <span className="save-state" role="status" aria-live="polite">
             {backend.saving ? 'Saving…' : backend.state === 'offline' ? 'Offline' : ''}
           </span>
+          {CLOUD && <FeedbackButton />}
           <a className="me" href="#profile" aria-label="Your profile" aria-current={section === 'profile' ? 'page' : undefined} onClick={(e) => toTop(e, 'profile')}>
             {(profile?.name?.trim()[0] ?? '☺').toUpperCase()}
           </a>
