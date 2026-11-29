@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { PlacePicker } from './AddResort'
+import { ARTIFACT } from '../lib/artifactDb'
 import { Chips, DangerBadge, daysBetween, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
 import { GENERAL_APPS, GENERAL_RULES, PRACTICAL } from '../data/practical'
 import { COUNTRY_NAMES, FLAG, resortById, type Resort } from '../data/resorts'
@@ -62,7 +63,7 @@ export function TripCard({ t, go }: { t: Trip; go: (h: string) => void }) {
         <span className="tag num">{until > 0 ? `in ${until} d` : t.end >= today() ? 'now' : 'done'}</span>
       </span>
       <span className="small">{r ? `${FLAG[r.country]} ${r.name}` : t.place} · {fmtDate(t.start)} – {fmtDate(t.end)}</span>
-      <span className="chips">{t.types.map((x) => <span key={x} className="tag">{SKI_TYPE[x]}</span>)}{t.source && <span className="tag">From {t.source}</span>}</span>
+      <span className="chips">{t.types.map((x) => <span key={x} className="tag">{SKI_TYPE[x]}</span>)}{ARTIFACT && t.source && <span className="tag">From {t.source}</span>}</span>
     </button>
   )
 }
@@ -200,7 +201,7 @@ function TripDetail({ trip, go, draft }: { trip: Trip; go: (h: string) => void; 
           ))}
         </div>
       </section>
-      {trip.source && (
+      {ARTIFACT ? trip.source && (
         <section className="panel">
           <div className="between"><h2>Bookings</h2><span className="tag">From {trip.source}</span></div>
           {trip.bookings?.length ? (
@@ -208,16 +209,16 @@ function TripDetail({ trip, go, draft }: { trip: Trip; go: (h: string) => void; 
           ) : <p className="small muted">Nothing booked yet in {trip.source}.</p>}
           <p className="note">Copied from {trip.source}. Change bookings there and ask Claude to sync again.</p>
         </section>
-      )}
+      ) : <Bookings trip={trip} set={set} />}
       {r && <Conditions r={r} trip={trip} />}
       {r && <Travel r={r} trip={trip} set={set} />}
       {r && <PracticalInfo r={r} />}
       <Packing trip={trip} set={set} />
 
       <section className="panel">
-        <h2>Plan and bookings</h2>
-        <textarea id="t-plan" aria-label="Plan and bookings" style={{ minHeight: 140 }} value={trip.plan} onChange={(e) => set({ plan: e.target.value })}
-          placeholder={'Flights, booking numbers, lodging, who is coming…\nSK 1234 ARN 07:05 → GVA 09:45'} />
+        <h2>Notes</h2>
+        <textarea id="t-plan" aria-label="Notes" style={{ minHeight: 140 }} value={trip.plan} onChange={(e) => set({ plan: e.target.value })}
+          placeholder={'Who is coming, what to sort out, ideas…'} />
       </section>
 
       {draft ? (
@@ -468,6 +469,40 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
           </div>
         ))}
       </div>
+    </section>
+  )
+}
+
+/** Grow a text box to fit what's in it. */
+const fit = (el: HTMLTextAreaElement | null) => {
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + 2}px`
+}
+
+/** Flights, lodging, passes: one line each, edited right here. */
+function Bookings({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void }) {
+  const list = trip.bookings ?? []
+  const [adding, setAdding] = useState('')
+  const put = (i: number, v: string) => set({ bookings: list.map((b, j) => (j === i ? v : b)) })
+  const drop = (i: number) => set({ bookings: list.filter((_, j) => j !== i) })
+  return (
+    <section className="panel">
+      <div className="between"><h2>Bookings</h2><span className="small muted">Flights, lodging, passes, rental…</span></div>
+      {list.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          {list.map((b, i) => (
+            <div key={i} className="booking">
+              <textarea aria-label={`Booking ${i + 1}`} value={b} rows={1} ref={fit} onInput={(e) => fit(e.currentTarget)} onChange={(e) => put(i, e.target.value)} onBlur={(e) => { if (!e.target.value.trim()) drop(i) }} />
+              <button type="button" className="icon-x" aria-label={`Remove booking ${i + 1}`} onClick={() => drop(i)}>×</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <form className="row" onSubmit={(e) => { e.preventDefault(); if (!adding.trim()) return; set({ bookings: [...list, adding.trim()] }); setAdding('') }}>
+        <input id="t-booking-add" aria-label="Add a booking" placeholder="e.g. Flight SK 2615 ARN 08:45 → GVA, booking YX6N87" value={adding} onChange={(e) => setAdding(e.target.value)} style={{ flex: '1 1 220px' }} />
+        <button type="submit" className="quiet">Add</button>
+      </form>
     </section>
   )
 }

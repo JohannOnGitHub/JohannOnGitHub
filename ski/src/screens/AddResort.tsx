@@ -70,7 +70,7 @@ export function AddResortForm({ initialName = '', initial, onDone }: { initialNa
         <div className="chips">{(Object.keys(TAGS) as Tag[]).map((t) => <button type="button" key={t} className="chip" aria-pressed={f.tags.includes(t)} onClick={() => set({ tags: f.tags.includes(t) ? f.tags.filter((x) => x !== t) : [...f.tags, t] })}>{TAGS[t]}</button>)}</div>
       </div>
       <div className="field"><label className="label" htmlFor="ar-notes">Notes</label><input id="ar-notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="What it's like, who you go with…" /></div>
-      <p className="note">Leave out what you don't know. With a position, Claude can add forecasts and snow history for it.</p>
+      <p className="note">Leave out what you don't know. With a position, the resort gets distances, a lift map, forecasts and snow history.</p>
       <div className="row"><button type="submit">{initial ? 'Save' : 'Add resort'}</button><button type="button" className="quiet" onClick={() => onDone(null)}>Cancel</button></div>
     </form>
   )
