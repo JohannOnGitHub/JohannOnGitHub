@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Seg, useAsync } from '../components/ui'
 import { COUNTRY_NAMES, FLAG, RESORTS, resortCountries, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
 import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummary } from '../lib/conditions'
-import { getState, live, newId, upsert, useStore } from '../lib/store'
+import { getState, live, useStore } from '../lib/store'
 import { deleteWithUndo } from '../components/Swipe'
 import { AddResortForm } from './AddResort'
 import { fromHomeKm, getHome } from '../data/home'
@@ -131,12 +131,7 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
         <button
           type="button"
           className="ghost"
-          onClick={() => {
-            const id = newId('trip')
-            const d = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)
-            upsert('trips', { id, updatedAt: 0, name: `${r.name} trip`, resortId: r.id, place: r.name, start: d, end: d, types: ['piste', 'freeride'], travelChoice: '', plan: '', checklist: {} })
-            go(`trip-${id}`)
-          }}
+          onClick={() => go(`plan-${r.id}`)}
         >
           Plan a trip
         </button>

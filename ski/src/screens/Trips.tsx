@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { PlacePicker } from './AddResort'
 import { Chips, DangerBadge, daysBetween, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
@@ -12,7 +12,7 @@ import { live, newId, upsert, useStore } from '../lib/store'
 import { DAY_KIND, setDayKind, skiDayCount, tripDays } from '../lib/tripDays'
 import type { CondId, DayKind, Discipline, SkiType, Trip } from '../lib/types'
 
-export default function Trips({ tripId, go }: { tripId: string | null; go: (h: string) => void }) {
+export default function Trips({ tripId, planResort = null, go }: { tripId: string | null; planResort?: string | null; go: (h: string) => void }) {
   const all = useStore((s) => s.trips)
   const trips = useMemo(() => live(all).sort((a, b) => a.start.localeCompare(b.start)), [all])
   const trip = trips.find((t) => t.id === tripId)
@@ -29,7 +29,7 @@ export default function Trips({ tripId, go }: { tripId: string | null; go: (h: s
           <p>Upcoming ski days with live conditions, how to get there from home, and what to pack.</p>
         </div>
       </div>
-      <NewTrip onCreate={(id) => go(`trip-${id}`)} />
+      <NewTrip key={planResort ?? ''} initialResort={planResort} onCreate={(id) => go(`trip-${id}`)} />
       <section className="stack">
         <h2>Upcoming</h2>
         {upcoming.length ? <div className="grid3">{upcoming.map((t) => <SwipeTrip key={t.id} t={t} go={go} />)}</div> : <div className="empty"><h3>No upcoming trips</h3><p>Add one above.</p></div>}
@@ -63,19 +63,29 @@ export function TripCard({ t, go }: { t: Trip; go: (h: string) => void }) {
   )
 }
 
-function NewTrip({ onCreate }: { onCreate: (id: string) => void }) {
+/** The only place a trip is created: nothing is saved until you press Save trip. */
+function NewTrip({ onCreate, initialResort }: { onCreate: (id: string) => void; initialResort?: string | null }) {
   useStore((s) => s.resorts)
-  const [resortId, setResortId] = useState('')
+  const [resortId, setResortId] = useState(initialResort && resortById(initialResort) ? initialResort : '')
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!initialResort) return
+    // Coming from a resort: show the form and go straight to the dates.
+    form.current?.scrollIntoView({ block: 'start' })
+    form.current?.querySelector<HTMLInputElement>('#nt-start')?.focus({ preventScroll: true })
+  }, [initialResort])
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   return (
     <form
+      ref={form}
       className="panel"
+      style={{ scrollMarginTop: 70 }}
       onSubmit={(e) => {
         e.preventDefault()
         const r = resortById(resortId)
         if (!r || !start) {
-          toast('Pick a resort and a start date')
+          toast('Pick a resort and the first ski day')
           return
         }
         const id = newId('trip')
@@ -83,6 +93,7 @@ function NewTrip({ onCreate }: { onCreate: (id: string) => void }) {
           id, updatedAt: 0, name: `${r.name}, ${fmtDate(start, { month: 'long' })}`, resortId: r.id, place: r.name,
           start, end: end && end >= start ? end : start, types: ['piste', 'freeride'], travelChoice: '', plan: '', checklist: {},
         })
+        toast('Trip saved')
         onCreate(id)
       }}
     >
@@ -94,7 +105,7 @@ function NewTrip({ onCreate }: { onCreate: (id: string) => void }) {
         <div className="field"><label className="label" htmlFor="nt-start">First ski day</label><input id="nt-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></div>
         <div className="field"><label className="label" htmlFor="nt-end">Last ski day</label><input id="nt-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>
       </div>
-      <div><button type="submit">Create trip</button></div>
+      <div className="row"><button type="submit">Save trip</button>{resortId && <span className="small muted">Nothing is saved until you press Save trip.</span>}</div>
     </form>
   )
 }

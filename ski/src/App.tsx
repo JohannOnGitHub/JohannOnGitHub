@@ -61,7 +61,9 @@ function Shell() {
   const profiles = useStore((s) => s.profile)
   const profile = useMemo(() => live(profiles)[0], [profiles])
   const tripId = route.startsWith('trip-') ? route.slice(5) : null
-  const section = tripId ? 'trips' : route
+  // #plan-<resortId>: the trip form, with that resort filled in (nothing is saved until Save trip)
+  const planResort = route.startsWith('plan-') ? route.slice(5) : null
+  const section = tripId || planResort ? 'trips' : route
   const scene = SECTION_SCENE[section] ?? 'montblanc'
   const days = useStore((s) => s.days)
   const myResorts = useStore((s) => s.resorts)
@@ -107,7 +109,7 @@ function Shell() {
         <main>
           {backend.state === 'loading' && <div className="banner">Loading your ski data…</div>}
           {(backend.state === 'offline' || backend.state === 'error') && <div className="banner error">{backend.message}</div>}
-          {section === 'trips' ? <Trips tripId={tripId} go={go} />
+          {section === 'trips' ? <Trips tripId={tripId} planResort={planResort} go={go} />
             : section === 'log' ? <Log />
             : section === 'gear' ? <Gear />
             : section === 'clothing' ? <Clothing />
