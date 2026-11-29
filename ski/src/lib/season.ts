@@ -55,3 +55,6 @@ export function seasonStatus(r: Resort, today = new Date().toISOString().slice(0
 /** OpenSkiMap shows every lift and piste from OpenStreetMap, for any resort with a position. */
 export const liftMapUrl = (r: Resort) => (isFinite(r.lat) && isFinite(r.lon) ? `https://openskimap.org/#13/${r.lat.toFixed(4)}/${r.lon.toFixed(4)}` : null)
 export const webcamUrl = (r: Resort) => `https://www.google.com/search?q=${encodeURIComponent(`${r.name} webcam live`)}`
+
+/** Today's lift report: no free feed covers European resorts, so this searches for the live page. */
+export const liftStatusUrl = (r: Resort) => `https://www.google.com/search?q=${encodeURIComponent(`${r.name} lifts open today`)}`

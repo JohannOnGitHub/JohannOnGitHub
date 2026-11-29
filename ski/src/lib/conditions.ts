@@ -51,7 +51,7 @@ export type ForecastDay = {
   freezing: number | null // m, daily max
   sun: number // hours
 }
-export type Forecast = { days: ForecastDay[]; snowDepth: number | null; fetchedAt: number }
+export type Forecast = { days: ForecastDay[]; snowDepth: number | null; snowDepthBase?: number | null; fetchedAt: number }
 
 type OMDaily = {
   time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]
@@ -79,6 +79,7 @@ export async function forecast(r: Resort): Promise<Forecast> {
   })
   const nowIdx = Math.max(0, (top.hourly?.time ?? []).findIndex((t) => t >= new Date().toISOString().slice(0, 13)))
   const sd = top.hourly?.snow_depth?.[nowIdx]
+  const sdBase = base.hourly?.snow_depth?.[nowIdx]
   const days: ForecastDay[] = top.daily.time.map((date, i) => ({
     date,
     code: top.daily.weather_code[i],
@@ -91,7 +92,7 @@ export async function forecast(r: Resort): Promise<Forecast> {
     freezing: fl.has(date) ? Math.round(fl.get(date)!) : null,
     sun: (top.daily.sunshine_duration[i] ?? 0) / 3600,
   }))
-  const out = { days, snowDepth: sd == null ? null : Math.round(sd * 100), fetchedAt: Date.now() }
+  const out = { days, snowDepth: sd == null ? null : Math.round(sd * 100), snowDepthBase: sdBase == null ? null : Math.round(sdBase * 100), fetchedAt: Date.now() }
   cacheSet(k, out)
   return out
 }

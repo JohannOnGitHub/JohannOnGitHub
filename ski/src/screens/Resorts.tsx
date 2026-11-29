@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Seg, useAsync } from '../components/ui'
 import { COUNTRY_NAMES, FLAG, RESORTS, resortCountries, TAGS, type Country, type Resort, type Tag } from '../data/resorts'
 import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummary } from '../lib/conditions'
@@ -6,7 +6,8 @@ import { getState, live, newId, upsert, useStore } from '../lib/store'
 import { deleteWithUndo } from '../components/Swipe'
 import { AddResortForm } from './AddResort'
 import { fromHomeKm, getHome } from '../data/home'
-import { liftMapUrl, seasonStatus, webcamUrl } from '../lib/season'
+import { liftMapUrl, liftStatusUrl, seasonStatus, webcamUrl } from '../lib/season'
+import { weatherLabel } from '../lib/conditions'
 
 const NEAR_KM = 150
 /** Tags for a resort, with "Near home" worked out from your home town instead of fixed. */
@@ -105,6 +106,7 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
       </div>
       <p className="small muted">{[r.area, r.region, r.season].filter(Boolean).join(' · ')}</p>
       {season && <span className={`open-state ${season.open ? 'is-open' : 'is-closed'}`}>{season.label}</span>}
+      {season?.open && isFinite(r.lat) && <LiveConditions r={r} />}
       <div className="figs">
         <div><b>{r.km}</b><span>km pistes</span></div>
         <div><b>{vert.toLocaleString('en')}</b><span>m vertical</span></div>
@@ -183,6 +185,58 @@ function SnowFacts({ r }: { r: Resort }) {
           <span className="note">cm, modelled (ERA5 via Open-Meteo). Use it to compare resorts and seasons.</span>
         </>
       )}
+    </div>
+  )
+}
+
+/** For an open resort: snow on the ground now, and the next seven days. Loads when the card scrolls into view. */
+function LiveConditions({ r }: { r: Resort }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect() } }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [seen])
+  const fc = useAsync(seen ? `fc:${r.id}` : null, () => forecast(r))
+  const days = fc.data?.days.slice(0, 7) ?? []
+  const fresh = days.reduce((a, d) => a + d.snowTop, 0)
+  return (
+    <div className="live" ref={ref}>
+      <div className="live-head">
+        <span className="label">Live conditions</span>
+        <a className="small" href={liftStatusUrl(r)} target="_blank" rel="noreferrer">Lift status ↗</a>
+      </div>
+      {!seen || fc.loading ? <span className="small muted">Loading snow and weather…</span>
+        : fc.error ? <span className="small tone-bad">Snow and weather didn't load. Try again later.</span>
+        : fc.data && (
+          <>
+            <div className="live-snow">
+              <div><b className="num">{fc.data.snowDepth ?? '–'}</b><span>cm snow at the top ({r.top.toLocaleString('en')} m)</span></div>
+              {fc.data.snowDepthBase != null && <div><b className="num">{fc.data.snowDepthBase}</b><span>cm at the base ({r.base.toLocaleString('en')} m)</span></div>}
+              <div><b className="num">{Math.round(fresh)}</b><span>cm new snow in 7 days</span></div>
+            </div>
+            <div>
+              <ol className="live-days" aria-label="Next 7 days at the top: weather, high, low, new snow">
+                {days.map((d) => {
+                  const w = weatherLabel(d.code)
+                  return (
+                    <li key={d.date} title={w.text}>
+                      <span className="live-dow">{new Date(d.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                      <span className="live-ico" aria-label={w.text}>{w.icon}</span>
+                      <span className="num live-t">{Math.round(d.tMaxTop)}°</span>
+                      <span className="num live-t muted">{Math.round(d.tMinTop)}°</span>
+                      <span className={`num live-new${d.snowTop >= 1 ? ' has' : ''}`}>{d.snowTop >= 1 ? `❄ ${Math.round(d.snowTop)}` : '–'}</span>
+                    </li>
+                  )
+                })}
+              </ol>
+            </div>
+            <span className="note">Modelled snow depth and forecast at the top, from Open-Meteo. Pistes with machine-made snow can have more.</span>
+          </>
+        )}
     </div>
   )
 }
