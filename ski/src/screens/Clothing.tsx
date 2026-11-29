@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { StatusSelect, toast } from '../components/ui'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
+import { LayeringGuide } from './Guides'
 import { CONDITIONS } from '../data/templates'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
@@ -61,6 +62,7 @@ export default function Clothing() {
         })}
         <AddClothing cond={cond} />
       </section>
+      <LayeringGuide items={items} cond={cond === 'all' ? 'normal' : cond} onCond={setCond} />
     </>
   )
 }
