@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { PlacePicker } from './AddResort'
 import { Chips, DangerBadge, daysBetween, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
@@ -17,6 +17,10 @@ export default function Trips({ tripId, planResort = null, go }: { tripId: strin
   const trips = useMemo(() => live(all).sort((a, b) => a.start.localeCompare(b.start)), [all])
   const trip = trips.find((t) => t.id === tripId)
   if (trip) return <TripDetail trip={trip} go={go} />
+  if (planResort) {
+    const d = draftFor(planResort)
+    if (d) return <DraftTrip key={d.key} init={d.trip} draftKey={d.key} go={go} />
+  }
 
   const upcoming = trips.filter((t) => t.end >= today())
   const past = trips.filter((t) => t.end < today()).reverse()
@@ -29,7 +33,7 @@ export default function Trips({ tripId, planResort = null, go }: { tripId: strin
           <p>Upcoming ski days with live conditions, how to get there from home, and what to pack.</p>
         </div>
       </div>
-      <NewTrip key={planResort ?? ''} initialResort={planResort} onCreate={(id) => go(`trip-${id}`)} />
+      <NewTrip initialResort={null} />
       <section className="stack">
         <h2>Upcoming</h2>
         {upcoming.length ? <div className="grid3">{upcoming.map((t) => <SwipeTrip key={t.id} t={t} go={go} />)}</div> : <div className="empty"><h3>No upcoming trips</h3><p>Add one above.</p></div>}
@@ -63,38 +67,23 @@ export function TripCard({ t, go }: { t: Trip; go: (h: string) => void }) {
   )
 }
 
-/** The only place a trip is created: nothing is saved until you press Save trip. */
-function NewTrip({ onCreate, initialResort }: { onCreate: (id: string) => void; initialResort?: string | null }) {
+/** Pick a resort and dates; the next page shows everything about the trip before you save it. */
+function NewTrip({ initialResort }: { initialResort?: string | null }) {
   useStore((s) => s.resorts)
   const [resortId, setResortId] = useState(initialResort && resortById(initialResort) ? initialResort : '')
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (!initialResort) return
-    // Coming from a resort: show the form and go straight to the dates.
-    form.current?.scrollIntoView({ block: 'start' })
-    form.current?.querySelector<HTMLInputElement>('#nt-start')?.focus({ preventScroll: true })
-  }, [initialResort])
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   return (
     <form
-      ref={form}
       className="panel"
-      style={{ scrollMarginTop: 70 }}
       onSubmit={(e) => {
         e.preventDefault()
-        const r = resortById(resortId)
-        if (!r || !start) {
-          toast('Pick a resort and the first ski day')
+        if (!resortById(resortId)) {
+          toast('Pick a resort first')
           return
         }
-        const id = newId('trip')
-        upsert('trips', {
-          id, updatedAt: 0, name: `${r.name}, ${fmtDate(start, { month: 'long' })}`, resortId: r.id, place: r.name,
-          start, end: end && end >= start ? end : start, types: ['piste', 'freeride'], travelChoice: '', plan: '', checklist: {},
-        })
-        toast('Trip saved')
-        onCreate(id)
+        const s = start || defaultStart()
+        location.hash = `plan-${resortId}.${s}.${end && end >= s ? end : start ? s : addDays(s, 2)}`
       }}
     >
       <h2>Plan a trip</h2>
@@ -105,16 +94,59 @@ function NewTrip({ onCreate, initialResort }: { onCreate: (id: string) => void; 
         <div className="field"><label className="label" htmlFor="nt-start">First ski day</label><input id="nt-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></div>
         <div className="field"><label className="label" htmlFor="nt-end">Last ski day</label><input id="nt-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>
       </div>
-      <div className="row"><button type="submit">Save trip</button>{resortId && <span className="small muted">Nothing is saved until you press Save trip.</span>}</div>
+      <div className="row"><button type="submit">See the trip</button><span className="small muted">Travel, forecast and packing first. You save it on the next page.</span></div>
     </form>
+  )
+}
+
+const addDays = (d: string, n: number) => new Date(new Date(d + 'T12:00:00').getTime() + n * 864e5).toISOString().slice(0, 10)
+const defaultStart = () => addDays(today(), 30)
+
+// A trip being looked at before it is saved. Kept here (not in your data) so it survives
+// going to another page and back; replaced when you plan another one.
+let draft: { key: string; trip: Trip } | null = null
+function draftFor(route: string) {
+  if (draft?.key === route) return draft
+  const [resortId, s, e] = route.split('.')
+  const r = resortById(resortId)
+  if (!r) return null
+  const start = s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : defaultStart()
+  const end = e && /^\d{4}-\d{2}-\d{2}$/.test(e) && e >= start ? e : addDays(start, 2)
+  draft = { key: route, trip: { id: newId('trip'), updatedAt: 0, name: `${r.name}, ${fmtDate(start, { month: 'long' })}`, resortId: r.id, place: r.name, start, end, types: ['piste', 'freeride'], travelChoice: '', plan: '', checklist: {} } }
+  return draft
+}
+
+function DraftTrip({ init, draftKey, go }: { init: Trip; draftKey: string; go: (h: string) => void }) {
+  const [trip, setTrip] = useState(init)
+  const change = (next: Trip) => {
+    // The name follows the dates ("Vars, February") until you type your own.
+    const auto = (x: Trip) => `${resortById(x.resortId)?.name ?? x.place}, ${fmtDate(x.start, { month: 'long' })}`
+    const t = trip.name === auto(trip) && next.name === trip.name ? { ...next, name: auto(next) } : next
+    setTrip(t)
+    if (draft?.key === draftKey) draft.trip = t
+  }
+  return (
+    <TripDetail trip={trip} go={go} draft={{
+      onChange: change,
+      onSave: () => { upsert('trips', trip); draft = null; toast('Trip saved'); go(`trip-${trip.id}`) },
+      onDiscard: () => { draft = null; go('trips') },
+    }} />
   )
 }
 
 // ---------------------------------------------------------------------------
 
-function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
+type Draft = { onChange: (t: Trip) => void; onSave: () => void; onDiscard: () => void }
+function TripDetail({ trip, go, draft }: { trip: Trip; go: (h: string) => void; draft?: Draft }) {
   const r = resortById(trip.resortId)
-  const set = (p: Partial<Trip>) => upsert('trips', { ...trip, ...p })
+  const set = (p: Partial<Trip>) => (draft ? draft.onChange({ ...trip, ...p }) : upsert('trips', { ...trip, ...p }))
+  const setKind = (date: string, kind: DayKind) => {
+    if (!draft) return setDayKind(trip, date, kind)
+    const dayTypes = { ...(trip.dayTypes ?? {}) }
+    if (kind === 'ski') delete dayTypes[date]
+    else dayTypes[date] = kind
+    set({ dayTypes })
+  }
   const [confirm, setConfirm] = useState(false)
   const until = daysBetween(today(), trip.start)
   const nDays = skiDayCount(trip)
@@ -125,6 +157,7 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
       <div className="head">
         <div>
           <button type="button" className="link" style={{ paddingLeft: 0 }} onClick={() => go('trips')}>← All trips</button>
+          {draft && <div className="hero-eyebrow">Preview · not saved yet</div>}
           <h1>{trip.name}</h1>
           <p>
             {r ? `${FLAG[r.country]} ${r.name}, ${r.region}` : trip.place} · {fmtDate(trip.start, { weekday: 'short', day: 'numeric', month: 'long' })} – {fmtDate(trip.end, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · {nDays} ski {nDays === 1 ? 'day' : 'days'}{nTravel ? ` + ${nTravel} travel` : ''}
@@ -132,6 +165,16 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
           </p>
         </div>
       </div>
+
+      {draft && (
+        <div className="draft-bar" role="region" aria-label="Save this trip">
+          <span>Check the dates, travel and forecast below, then save.</span>
+          <span className="row" style={{ gap: 8 }}>
+            <button type="button" className="quiet" onClick={draft.onDiscard}>Discard</button>
+            <button type="button" onClick={draft.onSave}>Save trip</button>
+          </span>
+        </div>
+      )}
 
       <section className="panel">
         <div className="fields">
@@ -150,7 +193,7 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
           {tripDays(trip).map(({ date, kind }) => (
             <label key={date} className={`dayk k-${kind}`}>
               <span className="small"><b>{fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}</b></span>
-              <select id={`td-${date}`} className="status-select" value={kind} onChange={(e) => setDayKind(trip, date, e.target.value as DayKind)}>
+              <select id={`td-${date}`} className="status-select" value={kind} onChange={(e) => setKind(date, e.target.value as DayKind)}>
                 {(Object.keys(DAY_KIND) as DayKind[]).map((k) => <option key={k} value={k}>{DAY_KIND[k]}</option>)}
               </select>
             </label>
@@ -177,6 +220,12 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
           placeholder={'Flights, booking numbers, lodging, who is coming…\nSK 1234 ARN 07:05 → GVA 09:45'} />
       </section>
 
+      {draft ? (
+        <div className="row">
+          <button type="button" onClick={draft.onSave}>Save trip</button>
+          <button type="button" className="quiet" onClick={draft.onDiscard}>Discard</button>
+        </div>
+      ) : (
       <div className="row">
         {confirm ? (
           <>
@@ -187,6 +236,7 @@ function TripDetail({ trip, go }: { trip: Trip; go: (h: string) => void }) {
           <button type="button" className="quiet" onClick={() => setConfirm(true)}>Delete trip…</button>
         )}
       </div>
+      )}
     </>
   )
 }
