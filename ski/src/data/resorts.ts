@@ -16,7 +16,7 @@ export const TAGS: Record<Tag, string> = {
   snowsure: 'Snow-sure',
   late: 'Late season',
   big: 'Big area',
-  local: 'Near Stockholm',
+  local: 'Near home',
   night: 'Night skiing',
 }
 

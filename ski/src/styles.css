@@ -535,3 +535,10 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .visited-country { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
 .visited-flag { font-size: 1.7rem; line-height: 1; }
 .visited-country .chips { margin-top: 4px; }
+
+/* Resort open state and links */
+.open-state { justify-self: start; font-size: 0.78rem; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+.open-state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.open-state.is-open { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.open-state.is-closed { color: var(--muted); background: var(--sunken); }
+.resort-links { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }

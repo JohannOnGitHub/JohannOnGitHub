@@ -5,6 +5,11 @@ import { depthLabel, forecast, GLACIER_CM, history, snowSummary, type SnowSummar
 import { live, newId, upsert, useStore } from '../lib/store'
 import { AddResortForm } from './AddResort'
 import { fromHomeKm, getHome } from '../data/home'
+import { liftMapUrl, seasonStatus, webcamUrl } from '../lib/season'
+
+const NEAR_KM = 150
+/** Tags for a resort, with "Near home" worked out from your home town instead of fixed. */
+const tagsOf = (r: Resort): Tag[] => [...r.tags.filter((t) => t !== 'local'), ...(dKm(r) <= NEAR_KM ? (['local'] as Tag[]) : [])]
 
 type Sort = 'km' | 'vertical' | 'top' | 'snow' | 'distance' | 'days'
 const SORTS: Record<Sort, string> = { km: 'Km of pistes', vertical: 'Vertical', top: 'Top altitude', snow: 'Snow depth', distance: 'Closest', days: 'Your days' }
@@ -25,11 +30,12 @@ export default function Resorts({ go }: { go: (h: string) => void }) {
   const [sort, setSort] = useState<Sort>('km')
   const [q, setQ] = useState('')
   const [minDepth, setMinDepth] = useState(0)
+  const [openNow, setOpenNow] = useState(false)
   const snow = useAsync('snow-summary', snowSummary)
   const depthOf = (r: Resort) => snow.data?.[r.id]?.meanDepth
   const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-  const list = RESORTS.filter((r) => (country === 'all' || r.country === country) && tags.every((t) => r.tags.includes(t)) && (!q || norm(`${r.name} ${r.area ?? ''} ${r.region}`).includes(norm(q))) && (!minDepth || (depthOf(r) ?? -1) >= minDepth)).sort((a, b) => {
+  const list = RESORTS.filter((r) => (country === 'all' || r.country === country) && tags.every((t) => tagsOf(r).includes(t)) && (!openNow || !!seasonStatus(r)?.open) && (!q || norm(`${r.name} ${r.area ?? ''} ${r.region}`).includes(norm(q))) && (!minDepth || (depthOf(r) ?? -1) >= minDepth)).sort((a, b) => {
     if (sort === 'snow') return (depthOf(b) ?? -1) - (depthOf(a) ?? -1)
     if (sort === 'km') return b.km - a.km
     if (sort === 'vertical') return b.top - b.base - (a.top - a.base)
@@ -49,6 +55,7 @@ export default function Resorts({ go }: { go: (h: string) => void }) {
       </div>
       <section className="panel">
         <div className="chips" role="group" aria-label="Good for">
+          <button type="button" className="chip" aria-pressed={openNow} onClick={() => setOpenNow(!openNow)}>Open now</button>
           {(Object.keys(TAGS) as Tag[]).map((t) => (
             <button type="button" key={t} className="chip" aria-pressed={tags.includes(t)} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>{TAGS[t]}</button>
           ))}
@@ -83,6 +90,8 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
   const d = dKm(r)
   const dist = isFinite(d) ? Math.round(d / 10) * 10 : null
   const maxVert = Math.max(...RESORTS.map((x) => x.top - x.base))
+  const season = seasonStatus(r)
+  const map = liftMapUrl(r)
   return (
     <article className="resort">
       <div className="between">
@@ -90,6 +99,7 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
         <span className="row" style={{ gap: 4 }}>{r.custom && <span className="tag">Added by you</span>}{days > 0 && <span className="tag">{days} {days === 1 ? 'day' : 'days'} logged</span>}</span>
       </div>
       <p className="small muted">{[r.area, r.region, r.season].filter(Boolean).join(' · ')}</p>
+      {season && <span className={`open-state ${season.open ? 'is-open' : 'is-closed'}`}>{season.label}</span>}
       <div className="figs">
         <div><b>{r.km}</b><span>km pistes</span></div>
         <div><b>{vert.toLocaleString('en')}</b><span>m vertical</span></div>
@@ -105,7 +115,7 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
         <div className="track"><div className="fill" style={{ left: `${(r.base / 4000) * 100}%`, width: `${(vert / 4000) * 100}%` }} /></div>
         <span className="small muted num">{r.base}–{r.top} m · {Math.round((vert / maxVert) * 100)}% of the biggest vertical here · {dist != null ? `${dist.toLocaleString('en')} km from ${getHome().name}` : 'position not set'}</span>
       </div>
-      <div className="chips">{r.tags.map((t) => <span key={t} className="tag">{TAGS[t]}</span>)}</div>
+      <div className="chips">{tagsOf(r).map((t) => <span key={t} className="tag">{TAGS[t]}</span>)}</div>
       <p className="small">{r.about}</p>
       {r.pass && <p className="small"><b>Pass:</b> {r.pass.text}</p>}
       {snow ? <SnowFacts r={r} /> : null}
@@ -123,7 +133,11 @@ function ResortCard({ r, days, go, snow: avg }: { r: Resort; days: number; go: (
         >
           Plan a trip
         </button>
-        <a className="small" href={r.web} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto' }}>Website ↗</a>
+        <span className="resort-links">
+          {map && <a className="small" href={map} target="_blank" rel="noreferrer">Lift map ↗</a>}
+          <a className="small" href={webcamUrl(r)} target="_blank" rel="noreferrer">Webcams ↗</a>
+          {r.web && <a className="small" href={r.web} target="_blank" rel="noreferrer">Website ↗</a>}
+        </span>
       </div>
     </article>
   )

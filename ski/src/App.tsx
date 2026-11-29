@@ -72,14 +72,21 @@ function Shell() {
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
 
+  // Tapping the section you're in takes you back to its top (and out of a trip to the list).
+  const toTop = (e: React.MouseEvent, id: string) => {
+    if (route !== id) return
+    e.preventDefault()
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+
   return (
     <>
       <header className="top">
         <div className="top-in">
-          <a className="brand-link" href="#home" aria-label="Ski Base home"><Brand /></a>
+          <a className="brand-link" href="#home" aria-label="Ski Base home" onClick={(e) => toTop(e, 'home')}><Brand /></a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
-              <a key={t.id} href={`#${t.id}`} aria-current={section === t.id ? 'page' : undefined}>
+              <a key={t.id} href={`#${t.id}`} aria-current={section === t.id ? 'page' : undefined} onClick={(e) => toTop(e, t.id)}>
                 <span className="ico" aria-hidden="true">{t.ico}</span>
                 {t.label}
               </a>
@@ -88,7 +95,7 @@ function Shell() {
           <span className="save-state" role="status" aria-live="polite">
             {backend.saving ? 'Saving…' : backend.state === 'offline' ? 'Offline' : ''}
           </span>
-          <a className="me" href="#profile" aria-label="Your profile" aria-current={section === 'profile' ? 'page' : undefined}>
+          <a className="me" href="#profile" aria-label="Your profile" aria-current={section === 'profile' ? 'page' : undefined} onClick={(e) => toTop(e, 'profile')}>
             {(profile?.name?.trim()[0] ?? '☺').toUpperCase()}
           </a>
         </div>
