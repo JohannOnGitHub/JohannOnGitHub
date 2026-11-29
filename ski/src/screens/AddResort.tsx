@@ -148,10 +148,12 @@ export function PlacePicker({ value, onPick, id = 'place-picker' }: { value: str
   const name = q.trim()
   const n = norm(name)
   const matches = useMemo(() => {
-    if (!n) return []
+    // Empty box: every resort, A to Z. Typing: the resort it is (any spelling) first, then the rest A to Z.
+    const az = (list: typeof RESORTS) => [...list].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+    if (!n) return az(RESORTS)
     const fuzzy = matchResort(name)
-    const sub = RESORTS.filter((r) => norm(`${r.name} ${r.area ?? ''} ${r.region}`).includes(n))
-    return [...(fuzzy ? [fuzzy] : []), ...sub.filter((r) => r.id !== fuzzy?.id)].slice(0, 6)
+    const sub = az(RESORTS.filter((r) => norm(`${r.name} ${r.area ?? ''} ${r.region}`).includes(n)))
+    return [...(fuzzy ? [fuzzy] : []), ...sub.filter((r) => r.id !== fuzzy?.id)].slice(0, 8)
   }, [n, name])
   const known = matches.length > 0 && sameness(name, matches[0].name) >= 0.85
   useEffect(() => {
@@ -187,9 +189,9 @@ export function PlacePicker({ value, onPick, id = 'place-picker' }: { value: str
         autoComplete="off"
         aria-expanded={open && options.length > 0}
         aria-controls={`${id}-list`}
-        placeholder="Resort or ski hill, e.g. Hammarbybacken"
+        placeholder="Search resorts, or type a new one"
         value={q}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => { setOpen(true); if (current && q === current.name) e.currentTarget.select() }}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0) }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, options.length - 1)) }

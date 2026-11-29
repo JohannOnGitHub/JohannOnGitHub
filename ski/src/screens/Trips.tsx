@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
+import { PlacePicker } from './AddResort'
 import { Chips, DangerBadge, daysBetween, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
 import { GENERAL_APPS, GENERAL_RULES, PRACTICAL } from '../data/practical'
-import { COUNTRY_NAMES, FLAG, resortById, RESORTS, type Resort } from '../data/resorts'
+import { COUNTRY_NAMES, FLAG, resortById, type Resort } from '../data/resorts'
 import { CONDITIONS } from '../data/templates'
 import { dateWarnings, MODE_LABEL, travelOptions } from '../data/travel'
 import { getHome } from '../data/home'
@@ -88,10 +89,7 @@ function NewTrip({ onCreate }: { onCreate: (id: string) => void }) {
       <h2>Plan a trip</h2>
       <div className="fields">
         <div className="field"><label className="label" htmlFor="nt-resort">Resort</label>
-          <select id="nt-resort" value={resortId} onChange={(e) => setResortId(e.target.value)}>
-            <option value="">Choose…</option>
-            {RESORTS.map((r) => <option key={r.id} value={r.id}>{FLAG[r.country]} {r.name}</option>)}
-          </select>
+          <PlacePicker id="nt-resort" value={resortId || null} onPick={setResortId} />
         </div>
         <div className="field"><label className="label" htmlFor="nt-start">First ski day</label><input id="nt-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></div>
         <div className="field"><label className="label" htmlFor="nt-end">Last ski day</label><input id="nt-end" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></div>
