@@ -34,6 +34,9 @@
   --c-full: #c47a0d;
   --c-cardio: #d04673;
   --c-pilates: #7a5bb8;
+  --body: #e4e7ec;
+  --body-m: #cfd4dc;
+  --body-line: #c3c9d2;
   --shadow: 0 1px 2px rgba(20, 24, 32, .06), 0 4px 14px rgba(20, 24, 32, .05);
   --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -44,7 +47,7 @@
     --bg: #111318; --surface: #1a1d24; --surface-2: #22262f; --line: #2f3440;
     --fg: #eef0f4; --muted: #9aa2b1; --accent: #eef0f4; --on-accent: #111318;
     --max: #ff6a5f; --max-soft: #3a1d1b; --ok: #4cc488;
-    --c-ua: #a68bf0; --c-ub: #6fa3ff; --c-la: #3fc79f; --c-lb: #f09a4f; --c-sport: #ff7f9f; --c-lower: #2fb9b6; --c-upper: #8b94ff; --c-full: #f0a43a; --c-cardio: #ff7aa2; --c-pilates: #b596f2;
+    --c-ua: #a68bf0; --c-ub: #6fa3ff; --c-la: #3fc79f; --c-lb: #f09a4f; --c-sport: #ff7f9f; --c-lower: #2fb9b6; --c-upper: #8b94ff; --c-full: #f0a43a; --c-cardio: #ff7aa2; --c-pilates: #b596f2; --body: #2a2e38; --body-m: #3a404c; --body-line: #464d5b;
     --shadow: none; color-scheme: dark;
   }
 }
@@ -52,7 +55,7 @@
   --bg: #111318; --surface: #1a1d24; --surface-2: #22262f; --line: #2f3440;
   --fg: #eef0f4; --muted: #9aa2b1; --accent: #eef0f4; --on-accent: #111318;
   --max: #ff6a5f; --max-soft: #3a1d1b; --ok: #4cc488;
-  --c-ua: #a68bf0; --c-ub: #6fa3ff; --c-la: #3fc79f; --c-lb: #f09a4f; --c-sport: #ff7f9f; --c-lower: #2fb9b6; --c-upper: #8b94ff; --c-full: #f0a43a; --c-cardio: #ff7aa2; --c-pilates: #b596f2;
+  --c-ua: #a68bf0; --c-ub: #6fa3ff; --c-la: #3fc79f; --c-lb: #f09a4f; --c-sport: #ff7f9f; --c-lower: #2fb9b6; --c-upper: #8b94ff; --c-full: #f0a43a; --c-cardio: #ff7aa2; --c-pilates: #b596f2; --body: #2a2e38; --body-m: #3a404c; --body-line: #464d5b;
   --shadow: none; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -284,6 +287,21 @@ body.dnd, body.dnd * { -webkit-user-select: none; user-select: none; cursor: gra
 .userchip i { width: 28px; height: 28px; border-radius: 50%; background: var(--dc); color: #fff; font-style: normal; display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
 .syncnote { margin: 8px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); padding: 10px 14px; border-radius: 12px; background: var(--max-soft); border: 1px solid var(--max); color: var(--fg); font-size: .86rem; }
 .chip.addalt { background: transparent; border-style: dashed; color: var(--muted); }
+.infocard { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.bodyfig { width: 150px; height: auto; display: block; }
+.infotext { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mchips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mchips .label { margin-right: 2px; }
+.mchip { font-size: .74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.mchip.main { background: var(--dc); border-color: var(--dc); color: #fff; }
+.why { margin: 0; font-size: .9rem; line-height: 1.45; }
+.stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.stats .label { margin-right: 4px; }
+.stats b { color: var(--max); }
+.stats small { color: var(--muted); }
+.linkbtn { border: 0; background: transparent; color: var(--dc); font-weight: 600; padding: 0; font-size: .86rem; }
+.topset { margin: 0; font-size: .84rem; color: var(--muted); }
+@media (max-width: 360px) { .infocard { grid-template-columns: 1fr; justify-items: center; } }
 .toast button { margin-left: 10px; border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
 textarea.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 120px; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip, .set, .ex { transition: background-color .15s, border-color .15s, transform .1s; } .set:active, .btn:active { transform: scale(.97); } }
@@ -1062,6 +1080,178 @@ function viewDay(r) {
   </div>${tabs("home")}`;
 }
 
+/* ---------- what an exercise works, and why it's in the programme ---------- */
+const MUSCLE_NAMES = { traps: "traps", delts: "shoulders", chest: "chest", biceps: "biceps", triceps: "triceps", forearms: "forearms & grip", abs: "abs", obliques: "obliques", lats: "lats", upperback: "upper back", lowerback: "lower back", glutes: "glutes", hipflex: "hip flexors", quads: "quads", adductors: "inner thighs", hamstrings: "hamstrings", calves: "calves" };
+// [primary, secondary, why]
+const EXERCISE_INFO = {
+  "barbell bench press": ["chest triceps delts", "abs", "Heavy horizontal pressing keeps upper-body strength and bone density high. It balances all the pulling in the programme."],
+  "weighted pull-up": ["lats biceps", "upperback forearms abs", "The king of vertical pulling: a strong back and grip, and shoulders that stay healthy under load. It also carries over to calisthenics skills."],
+  "landmine press": ["delts chest triceps", "abs obliques", "Pressing on an angle is easy on the shoulders and builds overhead strength while the core resists rotation."],
+  "trx row": ["upperback lats", "biceps abs", "Pulls the shoulders back. It counters ski stance and desk posture, and the plank position trains the core too."],
+  "med ball throws": ["obliques abs", "delts glutes", "Rotational power from the hips through the trunk: the same chain you use to turn on skis or swing a racket."],
+  "cable woodchop": ["obliques abs", "delts glutes", "Teaches the trunk to rotate under control, which protects the lower back in sport."],
+  "pallof press": ["obliques abs", "glutes", "Anti-rotation: the core learns to stay still while something pulls you sideways. This is what keeps the spine safe when you twist."],
+  "farmer's walk": ["forearms traps", "abs obliques glutes quads", "Grip and whole-body stiffness under a heavy load. Grip strength is one of the best predictors of healthy ageing."],
+  "farmers walk": ["forearms traps", "abs obliques glutes quads", "Grip and whole-body stiffness under a heavy load. Grip strength is one of the best predictors of healthy ageing."],
+  "hanging": ["forearms lats", "biceps abs", "Hanging decompresses the spine, opens the shoulders and builds grip endurance."],
+  "dead hang": ["forearms lats", "biceps abs", "Hanging decompresses the spine, opens the shoulders and builds grip endurance."],
+  "monkey bars": ["forearms lats biceps", "delts abs", "Dynamic grip and shoulder control, with playful pulling strength."],
+  "face pull": ["upperback delts", "traps", "Strengthens the small muscles at the back of the shoulder that keep it centred, which prevents shoulder pain from pressing."],
+  "lateral raise": ["delts", "traps", "Builds the side of the shoulder for stable, capable shoulders, and gives the upper body its width."],
+  "lateral raise (db)": ["delts", "traps", "Builds the side of the shoulder for stable, capable shoulders."],
+  "one-arm push-up": ["chest triceps", "delts abs obliques", "A pressing skill that also demands serious anti-rotation core strength."],
+  "push-up": ["chest triceps", "delts abs", "Pressing strength and a moving plank in one. Works toward strong, healthy shoulders."],
+  "muscle-up": ["lats chest triceps", "biceps abs forearms", "Combines an explosive pull and a dip: upper-body power and body control."],
+  "seated db shoulder press": ["delts triceps", "upperback traps", "Overhead strength with each arm working on its own, which evens out side-to-side differences."],
+  "db shoulder press": ["delts triceps", "upperback traps", "Overhead strength with each arm working on its own, which evens out side-to-side differences."],
+  "meadows row": ["lats upperback", "biceps forearms obliques", "One-arm rowing for a thick, strong back with less load on the lower back than bent-over rows."],
+  "curl": ["biceps", "forearms", "Arm strength for elbow health and for everything you carry and pull."],
+  "bicep curl (db or cable)": ["biceps", "forearms", "Arm strength for elbow health and for everything you carry and lift."],
+  "extension": ["triceps", "", "Strong triceps lock out presses and protect the elbows."],
+  "tricep pushdown (cable)": ["triceps", "", "Strong triceps finish every press and support the elbows."],
+  "unilateral farmer walk": ["obliques forearms", "traps abs glutes", "A heavy weight on one side forces the trunk not to bend. It builds a bulletproof side core and grip."],
+  "handstands": ["delts triceps", "traps abs forearms", "Balance, body awareness and strong overhead shoulders. Great prep for aerial tricks."],
+  "handstand practice": ["delts triceps", "traps abs forearms", "Balance, body awareness and strong overhead shoulders. Great prep for aerial tricks."],
+  "back squat": ["quads glutes", "adductors lowerback abs", "The foundation of leg strength for skiing, jumping and getting up off the floor at 90."],
+  "front squat": ["quads", "glutes abs upperback", "An upright squat that loads the quads and core with less stress on the lower back."],
+  "barbell squat": ["quads glutes", "adductors lowerback abs", "The foundation of leg and hip strength for everyday life and healthy bones."],
+  "goblet squat (db or kb)": ["quads glutes", "adductors abs", "A friendly squat to learn good depth and posture. Strong legs, happy knees."],
+  "bodyweight squat": ["quads glutes", "adductors", "Wakes up the hips and knees and grooves the squat pattern."],
+  "romanian deadlift (bb)": ["hamstrings glutes", "lowerback upperback forearms", "Strengthens the whole back of the body, which protects the knees from the front and the spine when you bend."],
+  "barbell deadlift": ["glutes hamstrings lowerback", "quads upperback traps forearms", "Lifting heavy things off the floor safely: total-body strength and bone density."],
+  "trap bar deadlift": ["glutes quads hamstrings", "lowerback traps forearms", "A deadlift that's kinder to the lower back while still building total-body strength."],
+  "bb deadlift": ["glutes hamstrings lowerback", "quads upperback traps forearms", "Lifting heavy things off the floor safely: total-body strength and bone density."],
+  "single leg rdl": ["hamstrings glutes", "lowerback abs", "Balance and hip strength on one leg, which protects knees and ankles when you land or ski."],
+  "db jump": ["quads glutes calves", "hamstrings", "Loaded jumps build explosive power, the first thing we lose with age."],
+  "lateral lunge": ["adductors glutes quads", "hamstrings", "Strength side to side, the plane skiing and sport live in, and it protects the knees in that plane."],
+  "lateral band walk": ["glutes", "quads", "Activates the side glutes that keep the knees from caving in."],
+  "copenhagen plank": ["adductors obliques", "abs", "Strong inner thighs prevent groin strains and stabilise the knees."],
+  "wall sit": ["quads", "glutes", "A long quad hold, exactly what skiing asks of your legs, without moving the knee."],
+  "jumping rope": ["calves", "quads delts", "Springy ankles and stiff calves: better landings, lighter feet and less knee stress."],
+  "reverse lunge": ["quads glutes", "adductors hamstrings calves", "Single-leg strength that's gentle on the knees and balances left and right."],
+  "pistol squat": ["quads glutes", "abs calves adductors", "Single-leg strength, balance and mobility in one skill."],
+  "skater squat": ["quads glutes", "abs hamstrings", "Single-leg knee strength with an easier balance than the pistol."],
+  "nordic curl": ["hamstrings", "glutes calves", "The best exercise for protecting the hamstrings and knees, especially the ACL."],
+  "db snatch": ["glutes hamstrings delts", "quads traps upperback", "Explosive full-body power from the ground to overhead."],
+  "seated calf raise": ["calves", "", "Strong calves and Achilles tendons for landings, ski boots and ankle stability."],
+  "box jump": ["quads glutes calves", "hamstrings", "Power to jump and the skill of landing softly, which protects the knees."],
+  "depth jump + stick": ["quads glutes calves", "hamstrings abs", "Teaches the legs to absorb a landing and stick it. Key for park skiing."],
+  "single leg bound": ["glutes quads calves", "hamstrings adductors", "Horizontal power and single-leg landing control."],
+  "180-360-540 jumps": ["quads glutes calves", "obliques abs", "Rotational jumping for aerial awareness. Your trampoline-to-park bridge."],
+  "sled pull": ["quads glutes hamstrings", "calves forearms", "Heavy leg drive with no impact on the joints: strength and conditioning in one."],
+  "seated cable row": ["upperback lats", "biceps", "Pulls the shoulders back and down for posture and a strong back."],
+  "glute bridge": ["glutes", "hamstrings", "Wakes up the glutes so they do their job in the main lifts and protect the lower back."],
+  "hip thrust": ["glutes", "hamstrings quads", "The strongest glute builder: power for walking, climbing stairs and protecting the lower back."],
+  "bulgarian split squat": ["quads glutes", "adductors hamstrings", "Single-leg strength that evens out left and right and builds stable knees."],
+  "single leg press": ["quads glutes", "hamstrings", "Single-leg strength with full back support."],
+  "walking lunge": ["quads glutes", "adductors hamstrings calves", "Strength, balance and coordination for real-life walking and stairs."],
+  "dead bug": ["abs", "hipflex obliques", "Teaches the core to keep the lower back still while the arms and legs move. A spine-saving skill."],
+  "assisted pull-up": ["lats biceps", "upperback forearms", "Builds toward a full pull-up: a strong back and healthy shoulders."],
+  "lat pulldown": ["lats biceps", "upperback", "Vertical pulling for a strong back and good posture."],
+  "good morning": ["hamstrings lowerback glutes", "upperback", "Grooves the hip hinge and strengthens the lower back gently before deadlifts."],
+  "hanging knee raise": ["abs hipflex", "forearms obliques", "Lower-abs strength and grip, with the spine hanging long."],
+  "straight-arm pullover": ["lats", "chest triceps abs", "Lats and core together, and it opens the overhead position."],
+  "box jump ": ["quads glutes calves", "hamstrings", "Power and soft landings."],
+  "band pull-aparts": ["upperback delts", "traps", "Wakes up the upper back and rear shoulders before pressing."],
+  "scapular wall slides": ["upperback traps", "delts", "Teaches the shoulder blades to move well, so the arms go overhead pain-free."],
+  "shoulder taps": ["abs obliques", "delts", "Core stability against rotation in a plank."],
+  "arm circles + shoulder rolls": ["delts", "traps", "Warms the shoulder joint through its full range."],
+  "cat-cow": ["lowerback abs", "", "Moves the spine segment by segment. Loosens a stiff back."],
+  "hip 90/90 switches": ["glutes hipflex", "adductors", "Opens the hips in rotation, the range most of us lose first."],
+  "bike": ["quads glutes", "calves hamstrings", "Zone 2 cardio for a strong heart and endurance, with zero impact on the knees."],
+  "swim": ["lats delts", "chest triceps abs quads", "Full-body cardio with no impact, and it decompresses the spine."],
+  "swimming": ["lats delts", "chest triceps abs quads", "Full-body cardio with no impact, and it decompresses the spine."],
+  "sup": ["abs obliques", "quads glutes delts lats", "Cardio plus balance and core work on an unstable surface. Great for ski knees and ankles."],
+  "trampoline": ["calves quads", "abs glutes", "Low-impact bouncing for cardio and air awareness."],
+  "skiing": ["quads glutes", "adductors abs hamstrings calves", "The sport itself: long quad holds, balance and power."],
+  "football": ["quads hamstrings calves", "glutes adductors abs", "Sprinting, cutting and fun: cardio with a ball."],
+  "tennis": ["obliques delts", "quads calves forearms", "Rotational sport and footwork: cardio, coordination and reflexes."],
+  "brisk walk": ["calves glutes", "quads hamstrings", "Easy cardio that's great for heart health and recovery."],
+  "mat pilates": ["abs obliques", "glutes lowerback", "Core control, posture and mobility."],
+  "pilates or yoga class": ["abs obliques", "glutes lowerback", "Core control, posture and mobility."],
+};
+const INFO_RULES = [
+  [/trap bar|deadlift/, "glutes hamstrings lowerback", "quads upperback forearms", "Total-body strength off the floor and a strong back side that protects the spine."],
+  [/rdl|good morning|hip hinge/, "hamstrings glutes", "lowerback", "Strengthens the back side of the body for safe bending and healthy knees."],
+  [/nordic|leg curl/, "hamstrings", "glutes", "Strong hamstrings protect the knees."],
+  [/squat|leg press/, "quads glutes", "adductors abs", "Leg strength for sport and everyday life."],
+  [/lunge|split|step-?up/, "quads glutes", "adductors hamstrings", "Single-leg strength that evens out left and right."],
+  [/thrust|bridge/, "glutes", "hamstrings", "Strong glutes power the hips and protect the lower back."],
+  [/bench|push-?up|chest|dip|fly/, "chest triceps", "delts abs", "Upper-body pushing strength."],
+  [/shoulder press|overhead|military|landmine|handstand|pike/, "delts triceps", "traps abs", "Strong, mobile shoulders overhead."],
+  [/pull-?up|chin|pulldown|muscle-?up|pullover/, "lats biceps", "upperback forearms", "Vertical pulling for a strong back and healthy shoulders."],
+  [/face pull|pull-?apart|rear delt|reverse fly|y-?raise/, "upperback delts", "traps", "Keeps the shoulders healthy and the posture upright."],
+  [/row/, "upperback lats", "biceps forearms", "A strong upper back for posture and balanced shoulders."],
+  [/lateral raise|side raise|front raise/, "delts", "traps", "Builds the shoulders."],
+  [/shrug/, "traps", "forearms", "Strong traps support the neck and shoulders."],
+  [/curl/, "biceps", "forearms", "Arm strength for elbow health."],
+  [/extension|pushdown|skull|kickback|tricep/, "triceps", "", "Strong triceps protect the elbows and finish presses."],
+  [/farmer|carry|suitcase/, "forearms traps", "abs obliques glutes", "Grip and whole-body stiffness under load."],
+  [/hang|monkey|bar\b/, "forearms lats", "biceps abs", "Grip strength and shoulder health."],
+  [/pallof|woodchop|chop|rotation|twist|throw|landmine rotation/, "obliques abs", "glutes delts", "Rotational strength and control that protect the spine."],
+  [/copenhagen|adduct/, "adductors", "obliques", "Strong inner thighs protect the groin and knees."],
+  [/plank|dead bug|hollow|l-?sit|crunch|knee raise|leg raise|ab\b|core/, "abs", "obliques hipflex", "A strong, stable core protects the spine."],
+  [/wall sit/, "quads", "glutes", "Quad endurance without moving the knee."],
+  [/calf|rope|skip/, "calves", "quads", "Springy ankles and strong calves."],
+  [/jump|bound|hop|plyo/, "quads glutes calves", "hamstrings", "Explosive power and safe landings."],
+  [/snatch|clean|swing|thruster/, "glutes hamstrings delts", "quads traps", "Explosive full-body power."],
+  [/sled|prowler/, "quads glutes", "hamstrings calves", "Leg drive with no impact."],
+  [/swim/, "lats delts", "chest abs", "Full-body cardio, no impact."],
+  [/bike|cycl|spin/, "quads glutes", "calves", "Cardio with no impact on the knees."],
+  [/walk|hike|run/, "calves glutes", "quads hamstrings", "Easy cardio for heart health."],
+  [/pilates|yoga|mobility|stretch|cat-?cow|90\/90|pigeon|thoracic/, "", "", "Mobility keeps joints moving freely and the body feeling good."],
+];
+function exerciseInfo(v, ex) {
+  const n = norm(v.name);
+  let prim = "", sec = "", why = "";
+  const hit = EXERCISE_INFO[n];
+  if (hit) [prim, sec, why] = hit;
+  else {
+    const hay = n + " " + norm(ex && ex.label);
+    const r = INFO_RULES.find(([re]) => re.test(hay));
+    if (r) [, prim, sec, why] = r;
+  }
+  if (v.why) why = v.why;
+  const P1 = prim.split(/\s+/).filter(Boolean), S1 = sec.split(/\s+/).filter(m => m && !P1.includes(m));
+  return { prim: P1, sec: S1, why };
+}
+// left-side shapes, mirrored for the right; "c" = centred, drawn once
+const BODY_SHAPES = {
+  f: [["delts", "e", 29, 39, 7, 6], ["chest", "e", 41, 47, 9, 6.5], ["biceps", "e", 23, 55, 4.5, 8.5], ["forearms", "e", 19, 76, 3.8, 10], ["abs", "c", 44, 55, 12, 25], ["obliques", "e", 36.5, 68, 3.5, 9], ["hipflex", "e", 42.5, 88, 5, 4], ["quads", "e", 41, 114, 7.5, 17], ["adductors", "e", 47.2, 109, 2.6, 11], ["calves", "e", 41, 155, 4.5, 13], ["traps", "e", 43, 31, 6, 2.6]],
+  b: [["traps", "c", 40, 28, 20, 14], ["delts", "e", 29, 39, 7, 6], ["upperback", "e", 42, 48, 7.5, 7], ["lats", "e", 38, 61, 5.5, 11], ["triceps", "e", 23, 55, 4.5, 8.5], ["forearms", "e", 19, 76, 3.8, 10], ["lowerback", "c", 44, 66, 12, 16], ["glutes", "e", 42, 91, 8.5, 8], ["hamstrings", "e", 41, 116, 7.5, 17], ["calves", "e", 41, 153, 6, 13]],
+};
+function bodySvg(info) {
+  const fill = k => info.prim.includes(k) ? "var(--dc)" : info.sec.includes(k) ? "color-mix(in srgb, var(--dc) 45%, var(--body-m))" : "var(--body-m)";
+  const fig = (view, ox) => {
+    const sil = `<g fill="var(--body)" stroke="var(--body-line)" stroke-width="1">
+      <circle cx="${ox + 50}" cy="13" r="9"/><rect x="${ox + 45.5}" y="20" width="9" height="8" rx="3"/>
+      <rect x="${ox + 31}" y="31" width="38" height="62" rx="11"/>
+      <rect x="${ox + 17}" y="33" width="12" height="58" rx="6"/><rect x="${ox + 71}" y="33" width="12" height="58" rx="6"/>
+      <rect x="${ox + 32.5}" y="86" width="16" height="98" rx="7"/><rect x="${ox + 51.5}" y="86" width="16" height="98" rx="7"/></g>`;
+    const parts = BODY_SHAPES[view].map(([k, t, x, y, a, b]) => {
+      const f = fill(k);
+      if (t === "c") return `<rect x="${ox + x}" y="${y}" width="${a}" height="${b}" rx="4" fill="${f}"/>`;
+      return `<ellipse cx="${ox + x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/><ellipse cx="${ox + 100 - x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"/>`;
+    }).join("");
+    return sil + parts + `<text x="${ox + 50}" y="196" text-anchor="middle" font-size="9" fill="var(--muted)">${view === "f" ? "Front" : "Back"}</text>`;
+  };
+  const names = [...info.prim, ...info.sec].map(k => MUSCLE_NAMES[k] || k).join(", ");
+  return `<svg class="bodyfig" viewBox="0 0 200 200" role="img" aria-label="Muscles worked: ${esc(names || "general mobility")}">${fig("f", 0)}${fig("b", 100)}</svg>`;
+}
+function infoCard(v, ex) {
+  const info = exerciseInfo(v, ex);
+  if (/^(warm-up|stretch)$/i.test(v.name)) return "";
+  if (!info.prim.length && !info.why) return "";
+  const chip = (k, main) => `<span class="mchip ${main ? "main" : ""}">${esc(MUSCLE_NAMES[k] || k)}</span>`;
+  return `<div class="infocard">
+    ${info.prim.length ? bodySvg(info) : ""}
+    <div class="infotext">
+      ${info.prim.length ? `<div class="mchips"><span class="label">Works</span>${info.prim.map(k => chip(k, true)).join("")}${info.sec.map(k => chip(k, false)).join("")}</div>` : ""}
+      ${info.why ? `<p class="why"><b>Why:</b> ${esc(info.why)}</p>` : ""}
+    </div>
+  </div>`;
+}
+
 let swRun = null, swInt = null;
 const swElapsed = () => swRun ? Math.floor((Date.now() - swRun.start) / 1000) : 0;
 function setLogHtml(ex, v, rows) {
@@ -1123,6 +1313,7 @@ function exPanel(day, ex, inRun) {
         <div class="field" style="max-width:110px"><label for="f-count-${ex.id}">Number of sets</label><input id="f-count-${ex.id}" type="number" min="1" max="12" inputmode="numeric" value="${esc(v.count || 1)}"></div></div>
       <div class="row">${wInput("f-mw-" + ex.id, v.weight, "Working max weight")}<div class="field" style="max-width:120px"><label for="f-mr-${ex.id}">${isTime(v) ? "Time" : "Reps"}</label><input id="f-mr-${ex.id}" value="${esc(v.reps)}" placeholder="${isTime(v) ? "1:30" : "reps"}"></div></div>
       <div class="field"><label for="f-notes-${ex.id}">Notes and cues</label><textarea id="f-notes-${ex.id}">${esc(v.notes)}</textarea></div>
+      <div class="field"><label for="f-why-${ex.id}">Why (optional, replaces the suggested reason)</label><textarea id="f-why-${ex.id}" placeholder="${esc(exerciseInfo({ name: v.name }, ex).why)}">${esc(v.why || "")}</textarea></div>
       ${P.videos ? `<div class="field"><label for="f-video-${ex.id}">YouTube link (optional)</label><input id="f-video-${ex.id}" type="url" inputmode="url" placeholder="https://youtube.com/shorts/…" value="${esc(v.video || "")}"></div>` : ""}
       <div class="row"><button class="btn grow" data-save="${ex.id}">Save</button><button class="btn ghost" data-cancel="1">Cancel</button></div>
       <div class="row"><button class="btn ghost small" data-alt="${ex.id}">+ Add alternative exercise</button>
@@ -1130,27 +1321,20 @@ function exPanel(day, ex, inRun) {
         <button class="btn danger small" data-delex="${ex.id}">Delete exercise</button></div>
     </article>`;
   }
-  const lib = libByName(v.name), prs = lib ? prTable(lib).slice(0, 6) : [];
+  const lib = libByName(v.name);
+  const prText = (() => { if (!lib || !lib.prs.length) return ""; const b = isTime(v) ? bestFor(lib, { w: v.weight || "", t: 1 }) : bestFor(lib, { w: v.weight || "0", r: targetReps(v) || v.reps }); return b ? setText(b) : libSummary(lib); })();
   const rows = live ? liveSets(ex.id, v) : [];
   return `<article class="card panel" style="--dc:${META[day.id].color}">
     <div class="row" style="align-items:flex-start"><div class="grow" style="display:flex;flex-direction:column;gap:4px;min-width:0">${ex.label ? `<span class="label cat">${esc(ex.label)}</span>` : ""}<h2>${esc(v.name)}</h2></div><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-swap="${ex.id}">⇄ Swap</button><button class="iconbtn" data-editex="${ex.id}">Edit</button></div></div>
     ${variantChips}
     <div class="presc" style="align-items:center"><span class="big num grow">${esc(v.sets || "—")}</span>
       <span class="stepper" role="group" aria-label="Number of sets"><button data-step="${ex.id}" data-dir="-1" aria-label="One set fewer">−</button><span>${v.count || 1} set${(v.count || 1) === 1 ? "" : "s"}</span><button data-step="${ex.id}" data-dir="1" aria-label="One set more">+</button></span></div>
+    <div class="stats"><span><span class="label">Max</span><b>${mt ? esc(mt) : "—"}</b>${v.maxDate ? ` <small>${esc(fmtDate(v.maxDate, { day: "numeric", month: "short" }))}</small>` : ""}</span><span><span class="label">PR</span><b>${esc(prText) || "—"}</b></span>${lib ? `<button class="linkbtn" data-go="lib-${lib.id}">All PRs →</button>` : ""}</div>
+    ${live && setsDone(ex.id) ? (() => { const tp = topSet(v, getSets(ex.id).filter(x => x && x.done)); return tp ? `<p class="topset">Today's top set <b class="red">${esc(setText(tp))}</b> becomes your max when you finish.</p>` : ""; })() : ""}
     ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ""}
+    ${infoCard(v, ex)}
     ${P.videos ? `<a class="video" href="${esc(videoFor(v))}" target="_blank" rel="noopener"><span class="play">▶</span><span><b>Watch how to do it</b><small>${safeUrl(v.video) ? "Your saved video" : "YouTube search · paste a favourite video under Edit"}</small></span></a>` : ""}
     ${live ? setLogHtml(ex, v, rows) : ""}
-    <div class="maxbox">
-      <span class="label">Working max</span>
-      <div class="val">${mt ? esc(mt) : "Not set yet"}</div>
-      <span class="hist">${v.maxDate ? `${v.maxFrom ? "From your " + esc(v.maxFrom) + " workout · " : "Since "}${esc(fmtDate(v.maxDate, { day: "numeric", month: "short", year: "numeric" }))}` : "Set automatically from your first logged workout"}</span>
-      ${live && setsDone(ex.id) ? (() => { const tp = topSet(v, getSets(ex.id).filter(x => x && x.done)); return tp ? `<span class="hist">Today's top set: <b class="red">${esc(setText(tp))}</b> · becomes your working max when you finish</span>` : ""; })() : ""}
-      ${hist.length ? `<div class="hist"><span class="label" style="color:var(--muted)">Earlier</span>${hist.map(h => `<span class="num">${esc(maxText(h) || "—")} · ${esc(fmtDate(h.date, { day: "numeric", month: "short", year: "2-digit" }))}</span>`).join("")}</div>` : ""}
-    </div>
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <div class="row"><span class="label grow">Personal records</span>${lib ? `<button class="btn ghost small" data-go="lib-${lib.id}">All PRs →</button>` : ""}</div>
-      ${prs.length ? `<div style="overflow-x:auto"><table class="prt"><thead><tr><th>Reps / load</th><th>Best</th><th>Date</th></tr></thead><tbody>${prs.map(p => `<tr><td>${prKind(p) === "t" ? esc(loadText(p.w) || "—") : esc(p.r) + " reps"}</td><td class="w">${esc(prKind(p) === "t" ? fmtDur(p.t) : fmtW(p.w))}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "2-digit" }))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:0;font-size:.88rem">No PRs yet. Finish a workout or log one in Exercises.</p>`}
-    </div>
   </article>`;
 }
 
@@ -1672,6 +1856,7 @@ document.addEventListener("click", e => {
       } }
     { const nm = val("f-mode"); if (nm !== v.mode) { v.mode = nm; if (S.active && S.active.sets) delete S.active.sets[f.ex.id]; } }
     f.ex.label = val("f-label").trim();
+    v.why = val("f-why").trim();
     if (P.videos) { const vid = val("f-video").trim(); v.video = vid && !safeUrl(vid) ? "https://" + vid.replace(/^\w+:\/\//, "") : vid; }
     exEdit = null; save(); render(); toast("Saved"); return;
   }
