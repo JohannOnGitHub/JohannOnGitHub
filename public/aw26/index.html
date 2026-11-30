@@ -283,6 +283,7 @@ body.dnd, body.dnd * { -webkit-user-select: none; user-select: none; cursor: gra
 .userchip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 4px; font-weight: 600; font-size: .86rem; }
 .userchip i { width: 28px; height: 28px; border-radius: 50%; background: var(--dc); color: #fff; font-style: normal; display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
 .syncnote { margin: 8px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); padding: 10px 14px; border-radius: 12px; background: var(--max-soft); border: 1px solid var(--max); color: var(--fg); font-size: .86rem; }
+.chip.addalt { background: transparent; border-style: dashed; color: var(--muted); }
 .toast button { margin-left: 10px; border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
 textarea.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 120px; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip, .set, .ex { transition: background-color .15s, border-color .15s, transform .1s; } .set:active, .btn:active { transform: scale(.97); } }
@@ -307,16 +308,19 @@ const today = () => dkey(new Date());
 const weekStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const fmtDate = (k, opts = { weekday: "short", day: "numeric", month: "short" }) => parseKey(k).toLocaleDateString("en-GB", opts);
-const guessCount = s => { const m = String(s || "").match(/^\s*(\d+)\s*[×xX]/); if (m) return Math.min(12, +m[1]); const list = String(s || "").match(/^\s*\d+(\s*,\s*\d+)+/); return list ? list[0].split(",").length : 1; };
+const guessCount = s => { const m = String(s || "").match(/^\s*(\d+)\s*(?:[×xX]|sets?\b)/i); if (m) return Math.min(12, +m[1]); const list = String(s || "").match(/^\s*\d+(\s*,\s*\d+)+/); return list ? list[0].split(",").length : 1; };
 const num = v => { const s = String(v ?? "").trim().replace(",", "."); return s === "" ? "" : s; };
 /* ---------- seed: the programme from the Google Doc ---------- */
 const LEAD = /^\s*(\d+)(\s*[×xX])/;
-function syncSetsText(v) { // keep "N×…" in step with the saved number of sets
-  const t = String(v.sets || "");
-  if (LEAD.test(t)) v.sets = t.replace(LEAD, (v.count || 1) + "$2");
-  else if ((v.count || 1) > 1 && t && !/^\d+(\s*,\s*\d+)+/.test(t)) v.sets = `${v.count}×${t}`;
+const SETS_WORD = /^\s*(?:\d+\s*[×xX]\s*)?\d+\s*sets?\b/i;
+function syncSetsText(v) { // keep "N×…" / "N sets" in step with the saved number of sets
+  const t = String(v.sets || ""), n = v.count || 1;
+  if (SETS_WORD.test(t)) v.sets = t.replace(SETS_WORD, `${n} set${n === 1 ? "" : "s"}`);
+  else if (LEAD.test(t)) v.sets = n === 1 && isTimeText(t.replace(LEAD, "")) ? t.replace(LEAD, "").trim() : t.replace(LEAD, n + "$2");
+  else if (n > 1 && t && !/^\d+(\s*,\s*\d+)+/.test(t)) v.sets = `${n}×${t}`;
   return v.sets;
 }
+const TIME_NAME = /farmer|carry|plank|\bhang(ing)?\b|dead hang|\bhold\b|wall sit|handstand|l-sit|jump(ing)? rope|skipping|swim|bike|cycling|\bsup\b|yoga|pilates|stretch|sauna/i;
 function isTimeText(x) { return /\d\s*(s|sec|secs|seconds?|min|mins|minutes?)\b|\d:\d\d/i.test(String(x || "")); }
 function V(name, sets, o = {}) { // count: explicit, else read from "N×…"
   return { id: uid(), name, sets, mode: o.m || (isTimeText(sets) ? "time" : "reps"), count: o.c ?? guessCount(sets), notes: o.n || "", weight: o.w ?? "", reps: o.r ?? "", maxDate: (o.w || o.r) ? today() : "", history: [] };
@@ -848,6 +852,24 @@ function migrate(st) {
   }
   if (st.active && !st.active.sets) st.active.sets = {};
   st.days.forEach(d => { if (!d.short) d.short = d.name.split(" ")[0]; });
+  st.fixes = st.fixes || [];
+  if (!st.fixes.includes("sets-count")) { // "3 sets" used to be saved as one set
+    st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => {
+      const m = String(v.sets || "").match(/^\s*(?:\d+\s*[×xX]\s*)?(\d+)\s*sets?\b/i);
+      if (m && (v.count || 1) === 1 && +m[1] > 1) v.count = Math.min(12, +m[1]);
+    }))));
+    st.fixes.push("sets-count");
+  }
+  if (!st.fixes.includes("farmer-time")) { // carries are timed, with a load
+    st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => {
+      if (/farmer'?s? (walk|carry)/i.test(v.name) && v.mode !== "time") {
+        v.mode = "time";
+        if (!isTimeText(v.sets)) { v.count = Math.max(v.count || 1, guessCount(v.sets), 1); if (v.count === 1) v.count = 3; v.sets = `${v.count}×1 min`; }
+        if (v.reps && !isTimeText(v.reps)) v.reps = "";
+      }
+    }))));
+    st.fixes.push("farmer-time");
+  }
   st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => { if (v.count) syncSetsText(v); }))));
   st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => {
     if (v.mode) return;
@@ -1089,7 +1111,7 @@ function deleteEx(exId) {
 function exPanel(day, ex, inRun) {
   const v = cur(ex), live = S.active && S.active.dayId === day.id, done = setsDone(ex.id), mt = maxText(v);
   const editing = exEdit === ex.id;
-  const variantChips = ex.variants.length > 1 || editing ? `<div class="chips" role="group" aria-label="Choose variation">${ex.variants.map((x, i) => `<button class="chip ${i === (ex.cur || 0) ? "on" : ""}" data-var="${ex.id}" data-i="${i}">${esc(x.name)}</button>`).join("")}</div>` : "";
+  const variantChips = `<div class="chips" role="group" aria-label="Choose variation">${ex.variants.length > 1 || editing ? ex.variants.map((x, i) => `<button class="chip ${i === (ex.cur || 0) ? "on" : ""}" data-var="${ex.id}" data-i="${i}">${esc(x.name)}</button>`).join("") : ""}<button class="chip addalt" data-alt="${ex.id}">+ Alternative</button></div>`;
   const hist = (v.history || []).slice(-4).reverse();
   if (editing) {
     return `<article class="card panel" style="--dc:${META[day.id].color}">
@@ -1103,7 +1125,7 @@ function exPanel(day, ex, inRun) {
       <div class="field"><label for="f-notes-${ex.id}">Notes and cues</label><textarea id="f-notes-${ex.id}">${esc(v.notes)}</textarea></div>
       ${P.videos ? `<div class="field"><label for="f-video-${ex.id}">YouTube link (optional)</label><input id="f-video-${ex.id}" type="url" inputmode="url" placeholder="https://youtube.com/shorts/…" value="${esc(v.video || "")}"></div>` : ""}
       <div class="row"><button class="btn grow" data-save="${ex.id}">Save</button><button class="btn ghost" data-cancel="1">Cancel</button></div>
-      <div class="row"><button class="btn ghost small" data-addvar="${ex.id}">+ Add alternative exercise</button>
+      <div class="row"><button class="btn ghost small" data-alt="${ex.id}">+ Add alternative exercise</button>
         ${ex.variants.length > 1 ? `<button class="btn danger small" data-delvar="${ex.id}">Remove “${esc(v.name)}”</button>` : ""}
         <button class="btn danger small" data-delex="${ex.id}">Delete exercise</button></div>
     </article>`;
@@ -1282,17 +1304,18 @@ function addExerciseSheet(day, sec) {
   });
 }
 
-function swapSheet(day, ex) {
+function swapSheet(day, ex, altOnly) {
   const v = cur(ex);
-  sheet(`<h3>Swap ${esc(v.name)}</h3>
-    <div class="field"><label for="swname">New exercise</label><input id="swname" list="swnames" placeholder="Pick from your database or type a new name" autocomplete="off"></div>
+  sheet(`<h3>${altOnly ? `Add an alternative to ${esc(v.name)}` : `Swap ${esc(v.name)}`}</h3>
+    ${altOnly ? `<p class="muted" style="margin:0;font-size:.86rem">Alternatives show as buttons on the exercise, so you can pick one on the day. Each keeps its own working max and PRs.</p>` : ""}
+    <div class="field"><label for="swname">${altOnly ? "Alternative exercise" : "New exercise"}</label><input id="swname" list="swnames" placeholder="Pick from your database or type a new name" autocomplete="off"></div>
     <datalist id="swnames">${[...S.lib].sort((a, b) => a.name.localeCompare(b.name)).filter(l => norm(l.name) !== norm(v.name)).map(l => `<option value="${esc(l.name)}"></option>`).join("")}</datalist>
     <div class="row"><div class="field"><label for="swsets">Sets × reps or time</label><input id="swsets" value="${esc(v.sets)}"></div><div class="field"><label for="swlabel">Movement</label><input id="swlabel" value="${esc(ex.label || "")}"></div></div>
     <div class="field"><label for="swmode">Logged as</label><select id="swmode" data-modefor="swsets"><option value="reps" ${isTime(v) ? "" : "selected"}>Weight × reps</option><option value="time" ${isTime(v) ? "selected" : ""}>Time</option></select></div>
-    <button class="btn" id="swreplace">Replace ${esc(v.name)}</button>
-    <button class="btn ghost" id="swalt">Add as an alternative (keep ${esc(v.name)})</button>
+    ${altOnly ? `<button class="btn" id="swalt">Add alternative</button>` : `<button class="btn" id="swreplace">Replace ${esc(v.name)}</button>
+    <button class="btn ghost" id="swalt">Add as an alternative (keep ${esc(v.name)})</button>`}
     <button class="btn ghost" data-close="1">Cancel</button>
-    <p class="muted" style="margin:0;font-size:.84rem">${esc(v.name)}'s PRs stay in your exercise database.</p>`, layer => {
+    ${altOnly ? "" : `<p class="muted" style="margin:0;font-size:.84rem">${esc(v.name)}'s PRs stay in your exercise database.</p>`}`, layer => {
     const i = layer.querySelector("#swname"); i.focus();
     const apply = mode => {
       const raw = i.value.trim(); if (!raw) { i.focus(); toast("Pick or type an exercise"); return; }
@@ -1305,7 +1328,7 @@ function swapSheet(day, ex) {
       if (S.active && S.active.sets) delete S.active.sets[ex.id];
       save(); closeSheet(); render(); toast(mode === "replace" ? `Swapped to ${name}` : `${name} added as an alternative`);
     };
-    layer.querySelector("#swreplace").onclick = () => apply("replace");
+    const rb = layer.querySelector("#swreplace"); if (rb) rb.onclick = () => apply("replace");
     layer.querySelector("#swalt").onclick = () => apply("alt");
   });
 }
@@ -1562,12 +1585,19 @@ document.addEventListener("input", e => {
   const t = e.target;
   if (t.dataset && t.dataset.sx) { updSet(t.dataset.sx, +t.dataset.si); return; }
   if (t.id === "addsets" || t.id === "swsets") { const sel = document.querySelector(`[data-modefor="${t.id}"]`); if (sel) sel.value = isTimeText(t.value) ? "time" : "reps"; }
+  if (t.id === "addname" || t.id === "swname") {
+    const setsId = t.id === "addname" ? "addsets" : "swsets", sel = document.querySelector(`[data-modefor="${setsId}"]`), setsEl = document.getElementById(setsId);
+    const l = libByName(t.value), lp = l && l.prs.length ? l.prs[l.prs.length - 1] : null;
+    const timed = lp ? lp.t != null : TIME_NAME.test(t.value);
+    if (sel) sel.value = timed ? "time" : "reps";
+    if (setsEl && timed && !isTimeText(setsEl.value)) setsEl.value = `${guessCount(setsEl.value) || 3}×1 min`;
+  }
   if (t.id === "libq") {
     libQuery = t.value; const q = norm(t.value);
     document.querySelectorAll("#liblist [data-name]").forEach(b => { b.hidden = q && !b.dataset.name.includes(q); });
   }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest && e.target.closest(".sheet") && e.target.tagName === "INPUT") { const b = e.target.closest(".sheet").querySelector("#addgo, #nlgo, #rngo, #swreplace"); if (b) b.click(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest && e.target.closest(".sheet") && e.target.tagName === "INPUT") { const b = e.target.closest(".sheet").querySelector("#addgo, #nlgo, #rngo, #swreplace, #swalt"); if (b) b.click(); } });
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button, a"); if (!t || t.tagName === "A") return;
@@ -1614,9 +1644,15 @@ document.addEventListener("click", e => {
     clearInterval(timerInt); timerInt = null; timerEnd = 0;
     swInt = setInterval(tickSw, 250); render(); return;
   }
-  if (d.var && day) { const f = findEx(day, d.var); f.ex.cur = +d.i; save(); render(); return; }
+  if (d.var && day) {
+    const f = findEx(day, d.var); if (f.ex.cur === +d.i) return;
+    f.ex.cur = +d.i;
+    if (S.active && S.active.sets && S.active.sets[f.ex.id] && !S.active.sets[f.ex.id].some(x => x && x.done)) delete S.active.sets[f.ex.id]; // fresh set rows for the chosen option
+    save(); render(); return;
+  }
   if (d.editex) { exEdit = d.editex; render(); return; }
   if (d.swap && day) { swapSheet(day, findEx(day, d.swap).ex); return; }
+  if (d.alt && day) { exEdit = null; swapSheet(day, findEx(day, d.alt).ex, true); return; }
   if (d.cancel) { exEdit = null; render(); return; }
   if (d.save && day) {
     const f = findEx(day, d.save), v = cur(f.ex), val = id => document.getElementById(id + "-" + f.ex.id).value;
