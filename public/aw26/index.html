@@ -302,6 +302,16 @@ body.dnd, body.dnd * { -webkit-user-select: none; user-select: none; cursor: gra
 .linkbtn { border: 0; background: transparent; color: var(--dc); font-weight: 600; padding: 0; font-size: .86rem; }
 .topset { margin: 0; font-size: .84rem; color: var(--muted); }
 @media (max-width: 360px) { .infocard { grid-template-columns: 1fr; justify-items: center; } }
+.setrow.sd .ix { font-size: .78rem; }
+.setrow.sd.sR { margin-top: -4px; }
+.setrow.sd.sL:not(:first-of-type) { margin-top: 6px; }
+.setrow.sd.sR .ix { color: var(--dc); }
+.sides { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.lr { display: grid; grid-template-columns: 64px 1fr 1fr auto; gap: 8px; align-items: baseline; }
+.lrv.weak { color: var(--max); font-weight: 600; }
+.trend { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.trend .label { width: 100%; }
+.trend i { font-style: normal; color: var(--muted); }
 .toast button { margin-left: 10px; border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
 textarea.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 120px; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip, .set, .ex { transition: background-color .15s, border-color .15s, transform .1s; } .set:active, .btn:active { transform: scale(.97); } }
@@ -340,8 +350,11 @@ function syncSetsText(v) { // keep "N×…" / "N sets" in step with the saved nu
 }
 const TIME_NAME = /farmer|carry|plank|\bhang(ing)?\b|dead hang|\bhold\b|wall sit|handstand|l-sit|jump(ing)? rope|skipping|swim|bike|cycling|\bsup\b|yoga|pilates|stretch|sauna/i;
 function isTimeText(x) { return /\d\s*(s|sec|secs|seconds?|min|mins|minutes?)\b|\d:\d\d/i.test(String(x || "")); }
+function isSided(text) { // one-sided exercises are logged left and right
+  return /\/\s*side|per side|each (side|leg|arm)|single[- ]?leg|single[- ]?arm|one[- ]?arm|one[- ]?leg|unilateral|copenhagen|lunge|split squat|pistol|skater|side plank|suitcase|meadows|\bbound\b|step-?up/i.test(String(text || ""));
+}
 function V(name, sets, o = {}) { // count: explicit, else read from "N×…"
-  return { id: uid(), name, sets, mode: o.m || (isTimeText(sets) ? "time" : "reps"), count: o.c ?? guessCount(sets), notes: o.n || "", weight: o.w ?? "", reps: o.r ?? "", maxDate: (o.w || o.r) ? today() : "", history: [] };
+  return { id: uid(), name, sets, sides: o.sd ?? isSided(name + " " + sets), mode: o.m || (isTimeText(sets) ? "time" : "reps"), count: o.c ?? guessCount(sets), notes: o.n || "", weight: o.w ?? "", reps: o.r ?? "", maxDate: (o.w || o.r) ? today() : "", history: [] };
 }
 function E(...variants) { return { id: uid(), cur: 0, group: null, variants }; }
 function S_(title, items) { return { id: uid(), title, items }; }
@@ -779,7 +792,11 @@ function parseRT(str) { // "5" -> reps, "1:30" / "45 s" / "2 min" -> time
 const safeUrl = u => /^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
 const videoFor = v => safeUrl(v.video) || "https://www.youtube.com/results?search_query=" + encodeURIComponent(`how to ${v.name} exercise proper form`);
 const loadText = w => { const p = parseW(w); return p && !(p.bw && !p.kg) ? fmtW(w) : ""; };
+const rowCount = v => (v.count || 1) * (v.sides ? 2 : 1);
+const sideOf = (v, i) => v.sides ? (i % 2 ? "R" : "L") : "";
+const rowLabel = (v, i) => v.sides ? `${Math.floor(i / 2) + 1}${sideOf(v, i)}` : `${i + 1}`;
 function setText(s) {
+  if (s.side) { const rest = setText(Object.assign({}, s, { side: "" })); return `${s.side} ${rest}`; }
   if (s.t != null && s.t !== "") { const l = loadText(s.w); return (l ? l + " · " : "") + fmtDur(s.t); }
   return maxText({ weight: s.w, reps: s.r });
 }
@@ -788,13 +805,14 @@ function targetReps(v) { const m = String(v.sets || "").match(/[×x]\s*(\d+)/); 
 function getSets(exId) { return (S.active && S.active.sets && S.active.sets[exId]) || []; }
 function setsDone(exId) { return getSets(exId).filter(s => s && s.done).length; }
 function setDefault(v, arr, i) {
-  const prev = arr[i - 1];
-  if (isTime(v)) return { w: prev ? prev.w : (v.weight || ""), t: prev ? prev.t : targetTime(v), done: false };
-  return { w: prev ? prev.w : (v.weight || ""), r: prev ? prev.r : targetReps(v), done: false };
+  const prev = arr[i - (v.sides ? 2 : 1)], side = sideOf(v, i);
+  const base = isTime(v) ? { w: prev ? prev.w : (v.weight || ""), t: prev ? prev.t : targetTime(v), done: false } : { w: prev ? prev.w : (v.weight || ""), r: prev ? prev.r : targetReps(v), done: false };
+  if (side) base.side = side;
+  return base;
 }
 function liveSets(exId, v) { // what the screen shows: saved sets, filled with defaults up to the set count
   const arr = getSets(exId).slice();
-  const n = Math.max(v.count || 1, arr.length);
+  const n = Math.max(rowCount(v), arr.length);
   for (let i = 0; i < n; i++) if (!arr[i]) arr[i] = setDefault(v, arr, i);
   return arr;
 }
@@ -827,7 +845,7 @@ function beats(l, p) {
 }
 function addPR(name, p, date) {
   const l = ensureLib(name); if (!l || !beats(l, p)) return false;
-  const e = { id: uid(), w: String(p.w ?? "").trim(), date: date || today() };
+  const e = { id: uid(), w: String(p.w ?? "").trim(), date: date || today() }; // best of either side
   if (prKind(p) === "t") e.t = +p.t; else e.r = String(p.r).trim();
   l.prs.push(e);
   return true;
@@ -877,6 +895,10 @@ function migrate(st) {
       if (m && (v.count || 1) === 1 && +m[1] > 1) v.count = Math.min(12, +m[1]);
     }))));
     st.fixes.push("sets-count");
+  }
+  if (!st.fixes.includes("sides-auto")) {
+    st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => { if (v.sides === undefined) v.sides = isSided(v.name + " " + v.sets); }))));
+    st.fixes.push("sides-auto");
   }
   if (!st.fixes.includes("farmer-time")) { // carries are timed, with a load
     st.days.forEach(d => d.sections.forEach(sc => sc.items.forEach(e => e.variants.forEach(v => {
@@ -1024,13 +1046,13 @@ function viewHome() {
 }
 
 function exRow(day, ex) {
-  const v = cur(ex), mt = maxText(v), done = setsDone(ex.id), count = v.count || 1;
+  const v = cur(ex), mt = maxText(v), done = setsDone(ex.id), count = rowCount(v);
   const bars = S.active && S.active.dayId === day.id ? `<span class="setbar">${Array.from({ length: count }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</span>` : "";
   const alts = ex.variants.length > 1 ? ` · ${ex.variants.length - 1} alternative${ex.variants.length > 2 ? "s" : ""}` : "";
   return `<button style="--dc:${META[day.id].color}" class="card ex ${S.active && S.active.dayId === day.id && done >= count ? "complete" : ""}" data-go="ex-${day.id}-${ex.id}">
     <span class="nm">${esc(v.name)}</span>
     <span class="mx ${mt ? "" : "none"}">${mt ? esc(mt) : ""}</span>
-    <span class="sub">${ex.label ? `<span class="cat">${esc(ex.label)}</span> · ` : ""}${esc(v.sets)}${alts}</span><span></span>${bars}</button>`;
+    <span class="sub">${ex.label ? `<span class="cat">${esc(ex.label)}</span> · ` : ""}${esc(v.sets)}${v.sides ? " · L/R" : ""}${alts}</span><span></span>${bars}</button>`;
 }
 
 const swipeRow = (day, ex) => `<div class="swipe" style="--dc:${META[day.id].color}" data-swipe="${ex.id}"><span class="swipe-bg" aria-hidden="true">Delete</span>${exRow(day, ex)}</div>`;
@@ -1039,7 +1061,7 @@ function viewDay(r) {
   const color = META[day.id].color;
   const live = S.active && S.active.dayId === day.id;
   let total = 0, done = 0;
-  if (live) allEx(day).forEach(e => { const c = cur(e).count || 1; total += c; done += Math.min(c, setsDone(e.id)); });
+  if (live) allEx(day).forEach(e => { const c = rowCount(cur(e)); total += c; done += Math.min(c, setsDone(e.id)); });
   const head = `<div class="dayhead" style="--dc:${color}">
     <span class="label" style="color:rgba(255,255,255,.85)">${day.kind === "strength" ? "Strength day" : day.kind === "cardio" ? "Cardio & mobility" : "Session"}</span>
     <h1 style="font-size:2.2rem">${esc(day.name)}</h1><p>${esc(day.focus)}</p>
@@ -1238,6 +1260,36 @@ function bodySvg(info) {
   const names = [...info.prim, ...info.sec].map(k => MUSCLE_NAMES[k] || k).join(", ");
   return `<svg class="bodyfig" viewBox="0 0 200 200" role="img" aria-label="Muscles worked: ${esc(names || "general mobility")}">${fig("f", 0)}${fig("b", 100)}</svg>`;
 }
+function sideScore(s, timed) { // comparable number for one set
+  if (timed) return +s.t || 0;
+  const p = parseW(s.w), r = parseFloat(s.r) || 0, kg = p ? p.kg : 0;
+  return kg > 0 ? kg * (1 + r / 30) : r;
+}
+function sideBest(sets, side, timed) {
+  return sets.filter(s => s && s.side === side && (timed ? +s.t > 0 : String(s.r ?? "").trim())).sort((a, b) => sideScore(b, timed) - sideScore(a, timed))[0] || null;
+}
+function sideCompare(sets, timed) { // {L, R, pct, weak}
+  const L = sideBest(sets, "L", timed), R = sideBest(sets, "R", timed); if (!L || !R) return null;
+  const a = sideScore(L, timed), b = sideScore(R, timed); if (!a || !b) return null;
+  const weak = a < b ? "L" : b < a ? "R" : "";
+  return { L, R, pct: Math.round(Math.min(a, b) / Math.max(a, b) * 100), weak };
+}
+function sideHistory(name, timed) { // oldest → newest
+  return [...S.log].sort((a, b) => (a.date + (a.at || "")).localeCompare(b.date + (b.at || ""))).flatMap(e => (e.items || []).filter(it => norm(it.name) === norm(name) && Array.isArray(it.sets)).map(it => ({ date: e.date, c: sideCompare(it.sets, timed) }))).filter(x => x.c);
+}
+function sidesCard(v, exId, live) {
+  if (!v.sides) return "";
+  const timed = isTime(v), val = s => timed ? fmtClock(s.t) + (loadText(s.w) ? " @ " + loadText(s.w) : "") : setText(Object.assign({}, s, { side: "" }));
+  const nowC = live ? sideCompare(getSets(exId).filter(x => x && x.done), timed) : null;
+  const hist = sideHistory(v.name, timed).slice(-6);
+  const line = (c, label) => `<div class="lr"><span class="label">${label}</span><span class="lrv ${c.weak === "L" ? "weak" : ""}">L ${esc(val(c.L))}</span><span class="lrv ${c.weak === "R" ? "weak" : ""}">R ${esc(val(c.R))}</span><b>${c.weak ? `${c.weak === "R" ? "Right" : "Left"} ${c.pct}%` : "Even"}</b></div>`;
+  if (!nowC && !hist.length) return `<p class="hint">Left and right are logged separately here. After a workout you'll see how the two sides compare.</p>`;
+  return `<div class="sides">
+    ${nowC ? line(nowC, "Today") : ""}
+    ${hist.length ? line(hist[hist.length - 1].c, fmtDate(hist[hist.length - 1].date, { day: "numeric", month: "short" })) : ""}
+    ${hist.length > 1 ? `<div class="trend"><span class="label">Weaker side, % of stronger</span>${hist.map(h => `<span title="${esc(fmtDate(h.date))}">${h.c.weak ? h.c.pct + "%" : "100%"}</span>`).join("<i>→</i>")}</div>` : ""}
+  </div>`;
+}
 function infoCard(v, ex) {
   const info = exerciseInfo(v, ex);
   if (/^(warm-up|stretch)$/i.test(v.name)) return "";
@@ -1258,15 +1310,15 @@ function setLogHtml(ex, v, rows) {
   const wInp = (st, i) => `<div class="wt"><button type="button" class="bw ${parseW(st.w)?.bw ? "on" : ""}" data-bwt="sw-${ex.id}-${i}" aria-pressed="${!!parseW(st.w)?.bw}">BW</button><input id="sw-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" inputmode="decimal" aria-label="Set ${i + 1} weight" value="${esc(parseW(st.w) ? (parseW(st.w).bw ? (parseW(st.w).kg || "") : parseW(st.w).kg) : (st.w || ""))}" placeholder="${parseW(st.w)?.bw ? "+ kg" : "kg"}"></div>`;
   if (isTime(v)) {
     const showW = !!loadText(v.weight);
-    return `<div class="setlog"><span class="label">Log your sets · time (m:ss), ▶ to time it, then ✓</span>
-      ${rows.map((st, i) => { const run = swRun && swRun.exId === ex.id && swRun.i === i; return `<div class="setrow tm ${showW ? "" : "now"} ${st.done ? "done" : ""}"><span class="ix">${i + 1}</span>
+    return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""} · time (m:ss), ▶ to time it, then ✓</span>
+      ${rows.map((st, i) => { const run = swRun && swRun.exId === ex.id && swRun.i === i; return `<div class="setrow tm ${showW ? "" : "now"} ${st.done ? "done" : ""} ${v.sides ? "sd s" + sideOf(v, i) : ""}"><span class="ix">${rowLabel(v, i)}</span>
         ${showW ? wInp(st, i) : ""}
         <input id="st-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" aria-label="Set ${i + 1} time" value="${esc(run ? fmtClock(swElapsed()) : fmtClock(st.t))}" placeholder="m:ss">
         <button class="swt ${run ? "run" : ""}" data-swt="${ex.id}" data-i="${i}" aria-label="${run ? "Stop" : "Start"} stopwatch for set ${i + 1}">${run ? "■" : "▶"}</button>
         <button class="chk" data-chk="${ex.id}" data-i="${i}" aria-label="Set ${i + 1} done">✓</button></div>`; }).join("")}</div>`;
   }
-  return `<div class="setlog"><span class="label">Log your sets · weight × reps, then ✓</span>
-    ${rows.map((st, i) => `<div class="setrow ${st.done ? "done" : ""}"><span class="ix">${i + 1}</span>
+  return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""} · weight × reps, then ✓</span>
+    ${rows.map((st, i) => `<div class="setrow ${st.done ? "done" : ""} ${v.sides ? "sd s" + sideOf(v, i) : ""}"><span class="ix">${rowLabel(v, i)}</span>
       ${wInp(st, i)}
       <span class="x">×</span><input id="sr-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" aria-label="Set ${i + 1} reps" value="${esc(st.r)}" placeholder="reps">
       <button class="chk" data-chk="${ex.id}" data-i="${i}" aria-label="Set ${i + 1} done">✓</button></div>`).join("")}</div>`;
@@ -1309,6 +1361,7 @@ function exPanel(day, ex, inRun) {
       <div class="field"><label for="f-label-${ex.id}">Movement (e.g. Horizontal push)</label><input id="f-label-${ex.id}" value="${esc(ex.label || "")}"></div>
       <div class="field"><label for="f-name-${ex.id}">Exercise name</label><input id="f-name-${ex.id}" value="${esc(v.name)}"></div>
       <div class="row"><div class="field"><label for="f-sets-${ex.id}">Sets × reps</label><input id="f-sets-${ex.id}" value="${esc(v.sets)}" placeholder="3×10"></div>
+        <div class="field" style="max-width:150px"><label for="f-sides-${ex.id}">Left / right</label><select id="f-sides-${ex.id}"><option value="0" ${v.sides ? "" : "selected"}>Both together</option><option value="1" ${v.sides ? "selected" : ""}>Each side separately</option></select></div>
         <div class="field" style="max-width:130px"><label for="f-mode-${ex.id}">Logged as</label><select id="f-mode-${ex.id}"><option value="reps" ${isTime(v) ? "" : "selected"}>Weight × reps</option><option value="time" ${isTime(v) ? "selected" : ""}>Time</option></select></div>
         <div class="field" style="max-width:110px"><label for="f-count-${ex.id}">Number of sets</label><input id="f-count-${ex.id}" type="number" min="1" max="12" inputmode="numeric" value="${esc(v.count || 1)}"></div></div>
       <div class="row">${wInput("f-mw-" + ex.id, v.weight, "Working max weight")}<div class="field" style="max-width:120px"><label for="f-mr-${ex.id}">${isTime(v) ? "Time" : "Reps"}</label><input id="f-mr-${ex.id}" value="${esc(v.reps)}" placeholder="${isTime(v) ? "1:30" : "reps"}"></div></div>
@@ -1332,6 +1385,7 @@ function exPanel(day, ex, inRun) {
     <div class="stats"><span><span class="label">Max</span><b>${mt ? esc(mt) : "—"}</b>${v.maxDate ? ` <small>${esc(fmtDate(v.maxDate, { day: "numeric", month: "short" }))}</small>` : ""}</span><span><span class="label">PR</span><b>${esc(prText) || "—"}</b></span>${lib ? `<button class="linkbtn" data-go="lib-${lib.id}">All PRs →</button>` : ""}</div>
     ${live && setsDone(ex.id) ? (() => { const tp = topSet(v, getSets(ex.id).filter(x => x && x.done)); return tp ? `<p class="topset">Today's top set <b class="red">${esc(setText(tp))}</b> becomes your max when you finish.</p>` : ""; })() : ""}
     ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ""}
+    ${sidesCard(v, ex.id, live)}
     ${infoCard(v, ex)}
     ${P.videos ? `<a class="video" href="${esc(videoFor(v))}" target="_blank" rel="noopener"><span class="play">▶</span><span><b>Watch how to do it</b><small>${safeUrl(v.video) ? "Your saved video" : "YouTube search · paste a favourite video under Edit"}</small></span></a>` : ""}
     ${live ? setLogHtml(ex, v, rows) : ""}
@@ -1550,7 +1604,7 @@ function logEntry(dayId, date, items) {
   S.log.push({ id: uid(), date, dayId, at: new Date().toISOString(), items: items || [] });
 }
 function topSet(v, done) { // heaviest set, then most reps (timed: heaviest load, then longest time)
-  const cand = done.map(x => isTime(v) ? { w: x.w || "", t: x.t } : { w: x.w, r: x.r }).filter(x => isTime(v) ? +x.t > 0 : (String(x.r ?? "").trim() !== ""));
+  const cand = done.map(x => isTime(v) ? { w: x.w || "", t: x.t } : { w: x.w, r: x.r }) // side dropped: the max is the best of both.filter(x => isTime(v) ? +x.t > 0 : (String(x.r ?? "").trim() !== ""));
   if (!cand.length) return null;
   const kg = x => parseW(x.w)?.kg ?? -Infinity;
   return cand.sort((a, b) => kg(b) - kg(a) || (isTime(v) ? b.t - a.t : (parseFloat(b.r) || 0) - (parseFloat(a.r) || 0)))[0];
@@ -1558,14 +1612,16 @@ function topSet(v, done) { // heaviest set, then most reps (timed: heaviest load
 function prToast(day, exId, st) {
   if (!st) return; const v = cur(findEx(day, exId).ex);
   const x = isTime(v) ? { w: st.w || "", t: st.t } : { w: st.w, r: st.r };
-  if (beats(libByName(v.name), x)) toast(`New PR: ${setText(x)} 🏆`);
+  const others = getSets(exId).filter(o => o && o.done && o !== st).map(o => isTime(v) ? { w: o.w || "", t: o.t } : { w: o.w, r: o.r });
+  const k = prKey(x), beatenToday = others.some(o => validPR(o) && prKey(o) === k && prVal(o) >= prVal(x));
+  if (!beatenToday && beats(libByName(v.name), x)) toast(`New PR: ${setText(x)} 🏆`);
 }
 function finishDay(day) {
   if (swRun) stopSw(true);
   const date = S.active.date || today();
   let prCount = 0;
   const items = allEx(day).filter(e => setsDone(e.id) > 0).map(e => {
-    const v = cur(e), sets = getSets(e.id).filter(x => x && x.done).map(x => isTime(v) ? { w: x.w || "", t: x.t } : { w: x.w, r: x.r });
+    const v = cur(e), sets = getSets(e.id).filter(x => x && x.done).map(x => Object.assign(isTime(v) ? { w: x.w || "", t: x.t } : { w: x.w, r: x.r }, x.side ? { side: x.side } : {}));
     const prs = [];
     // best set per rep count (or per load for timed sets) goes to the exercise database if it beats the record
     const best = {};
@@ -1754,7 +1810,8 @@ function updSet(exId, i) { // read a set row's inputs into the session
   if (tEl && !(swRun && swRun.exId === exId && swRun.i === i)) arr[i].t = parseDur(tEl.value);
   arr[i].touched = true;
   // later sets you haven't touched follow this one
-  for (let j = i + 1; j < arr.length; j++) {
+  const fv = cur(f.ex), step = fv.sides ? 2 : 1;
+  for (let j = i + step; j < arr.length; j += step) {
     if (arr[j].done || arr[j].touched) continue;
     arr[j].w = arr[i].w; if ("r" in arr[i]) arr[j].r = arr[i].r; if ("t" in arr[i]) arr[j].t = arr[i].t;
     const t2 = document.getElementById(`st-${exId}-${j}`); if (t2) t2.value = fmtClock(arr[j].t);
@@ -1808,7 +1865,7 @@ document.addEventListener("click", e => {
     const f = findEx(day, d.step), v = cur(f.ex);
     v.count = Math.max(1, Math.min(12, (v.count || 1) + +d.dir));
     syncSetsText(v);
-    if (S.active && S.active.sets && S.active.sets[f.ex.id] && S.active.sets[f.ex.id].length > v.count) S.active.sets[f.ex.id] = S.active.sets[f.ex.id].slice(0, v.count);
+    if (S.active && S.active.sets && S.active.sets[f.ex.id] && S.active.sets[f.ex.id].length > rowCount(v)) S.active.sets[f.ex.id] = S.active.sets[f.ex.id].slice(0, rowCount(v));
     save(); render(); return;
   }
   if (d.chk && day && S.active) {
@@ -1846,7 +1903,7 @@ document.addEventListener("click", e => {
       v.sets = newText;
       v.count = field !== oldCount ? field : (lead ? Math.max(1, Math.min(12, +lead)) : field);
       syncSetsText(v);
-      if (S.active && S.active.sets && S.active.sets[f.ex.id] && S.active.sets[f.ex.id].length > v.count) S.active.sets[f.ex.id] = S.active.sets[f.ex.id].slice(0, v.count); }
+      if (S.active && S.active.sets && S.active.sets[f.ex.id] && S.active.sets[f.ex.id].length > rowCount(v)) S.active.sets[f.ex.id] = S.active.sets[f.ex.id].slice(0, rowCount(v)); }
     v.notes = val("f-notes").trim();
     { const w = readW("f-mw-" + f.ex.id), rp = val("f-mr").trim();
       if (w !== String(v.weight || "") || rp !== String(v.reps || "")) {
@@ -1854,6 +1911,7 @@ document.addEventListener("click", e => {
         v.weight = w; v.reps = rp; v.maxDate = today(); v.maxFrom = "";
         addPR(v.name, { w, ...parseRT(rp) }, today());
       } }
+    { const sd = val("f-sides") === "1"; if (sd !== !!v.sides) { v.sides = sd; if (S.active && S.active.sets) delete S.active.sets[f.ex.id]; } }
     { const nm = val("f-mode"); if (nm !== v.mode) { v.mode = nm; if (S.active && S.active.sets) delete S.active.sets[f.ex.id]; } }
     f.ex.label = val("f-label").trim();
     v.why = val("f-why").trim();
