@@ -325,6 +325,13 @@ body.dnd, body.dnd * { -webkit-user-select: none; user-select: none; cursor: gra
 .prtext { color: var(--max); font-weight: 600; font-size: .8rem; }
 .hist-entry li .prbadge { color: #fff; }
 .hist-entry li .prtext { color: var(--max); }
+.stats .last { color: var(--muted); }
+.prhero { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--r); background: var(--max-soft); border: 1.5px solid var(--max); }
+.prhero .big { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--max); line-height: 1; font-variant-numeric: tabular-nums; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.steps li { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; }
+.steps li:first-child b { color: var(--max); }
+details.more summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
 .toast button { margin-left: 10px; border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
 textarea.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 120px; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip, .set, .ex { transition: background-color .15s, border-color .15s, transform .1s; } .set:active, .btn:active { transform: scale(.97); } }
@@ -847,14 +854,30 @@ function prKey(p) {
 }
 const prVal = p => prKind(p) === "t" ? +p.t : parseW(p.w).kg;
 function validPR(p) { return prKind(p) === "t" ? +p.t > 0 : !!(parseW(p.w) && isNumR(p.r)); }
+// One all-time record per exercise: the heavier set wins; at the same weight, more reps (timed: longer) wins.
+function setRank(p) { const pw = parseW(p.w); return [pw ? pw.kg : 0, prKind(p) === "t" ? (+p.t || 0) : (parseFloat(p.r) || 0)]; }
+function better(a, b) { const [ka, sa] = setRank(a), [kb, sb] = setRank(b); return Math.abs(ka - kb) > 1e-6 ? ka > kb : sa > sb; }
+function bestPR(l, kind) {
+  if (!l) return null;
+  kind = kind || (l.prs.length ? prKind(l.prs[l.prs.length - 1]) : "r");
+  let best = null;
+  l.prs.forEach(p => { if (prKind(p) === kind && validPR(p) && (!best || better(p, best))) best = p; });
+  return best;
+}
+function topOf(sets) { let best = null; sets.map(x => { const c = Object.assign({}, x); delete c.side; return c; }).forEach(x => { if (validPR(x) && (!best || better(x, best))) best = x; }); return best; }
+function recordSteps(l, kind) { // the records in the order they were set, each one beating the last
+  let run = null; const out = [];
+  [...l.prs].filter(p => prKind(p) === (kind || "r") && validPR(p)).sort((a, b) => a.date.localeCompare(b.date)).forEach(p => { if (!run || better(p, run)) { out.push(p); run = p; } });
+  return out;
+}
 function bestFor(l, p) {
   const k = prKey(p); if (!k || !l) return null;
   return l.prs.filter(x => prKey(x) === k).sort((a, b) => prVal(b) - prVal(a))[0] || null;
 }
 function beats(l, p) {
-  if (!l || !validPR(p)) return false;
-  const b = bestFor(l, p);
-  return !b || prVal(p) > prVal(b);
+  if (!validPR(p)) return false;
+  const b = bestPR(l, prKind(p));
+  return !b || better(p, b);
 }
 function addPR(name, p, date) {
   const l = ensureLib(name); if (!l || !beats(l, p)) return false;
@@ -871,12 +894,7 @@ function prTable(l) { // best entry per rep count (and per load for timed holds)
   const times = vals.filter(p => prKind(p) === "t").sort((a, b) => (parseW(a.w)?.kg || 0) - (parseW(b.w)?.kg || 0));
   return reps.concat(times);
 }
-function libSummary(l) {
-  const t = prTable(l); if (!t.length) return "";
-  const withE = t.filter(p => prKind(p) === "r" && e1rm(p.w, p.r)), times = t.filter(p => prKind(p) === "t");
-  const top = withE.length ? withE.sort((a, b) => e1rm(b.w, b.r) - e1rm(a.w, a.r))[0] : times.length ? times.sort((a, b) => b.t - a.t)[0] : t.sort((a, b) => b.date.localeCompare(a.date))[0];
-  return setText(top);
-}
+function libSummary(l) { const b = bestPR(l); return b ? setText(b) : ""; }
 function usedIn(name) {
   const out = [];
   S.days.forEach(d => d.sections.forEach(s => s.items.forEach(e => e.variants.forEach(v => { if (norm(v.name) === norm(name)) out.push({ day: d, ex: e }); }))));
@@ -1379,7 +1397,7 @@ function exPanel(day, ex, inRun) {
         <div class="field" style="max-width:150px"><label for="f-sides-${ex.id}">Left / right</label><select id="f-sides-${ex.id}"><option value="0" ${v.sides ? "" : "selected"}>Both together</option><option value="1" ${v.sides ? "selected" : ""}>Each side separately</option></select></div>
         <div class="field" style="max-width:130px"><label for="f-mode-${ex.id}">Logged as</label><select id="f-mode-${ex.id}"><option value="reps" ${isTime(v) ? "" : "selected"}>Weight × reps</option><option value="time" ${isTime(v) ? "selected" : ""}>Time</option></select></div>
         <div class="field" style="max-width:110px"><label for="f-count-${ex.id}">Number of sets</label><input id="f-count-${ex.id}" type="number" min="1" max="12" inputmode="numeric" value="${esc(v.count || 1)}"></div></div>
-      <div class="row">${wInput("f-mw-" + ex.id, v.weight, "Working max weight")}<div class="field" style="max-width:120px"><label for="f-mr-${ex.id}">${isTime(v) ? "Time" : "Reps"}</label><input id="f-mr-${ex.id}" value="${esc(v.reps)}" placeholder="${isTime(v) ? "1:30" : "reps"}"></div></div>
+      <div class="row">${wInput("f-mw-" + ex.id, v.weight, "Last top set (pre-fills your sets)")}<div class="field" style="max-width:120px"><label for="f-mr-${ex.id}">${isTime(v) ? "Time" : "Reps"}</label><input id="f-mr-${ex.id}" value="${esc(v.reps)}" placeholder="${isTime(v) ? "1:30" : "reps"}"></div></div>
       <div class="field"><label for="f-notes-${ex.id}">Notes and cues</label><textarea id="f-notes-${ex.id}">${esc(v.notes)}</textarea></div>
       <div class="field"><label for="f-why-${ex.id}">Why (optional, replaces the suggested reason)</label><textarea id="f-why-${ex.id}" placeholder="${esc(exerciseInfo({ name: v.name }, ex).why)}">${esc(v.why || "")}</textarea></div>
       ${P.videos ? `<div class="field"><label for="f-video-${ex.id}">YouTube link (optional)</label><input id="f-video-${ex.id}" type="url" inputmode="url" placeholder="https://youtube.com/shorts/…" value="${esc(v.video || "")}"></div>` : ""}
@@ -1390,15 +1408,15 @@ function exPanel(day, ex, inRun) {
     </article>`;
   }
   const lib = libByName(v.name);
-  const prText = (() => { if (!lib || !lib.prs.length) return ""; const b = isTime(v) ? bestFor(lib, { w: v.weight || "", t: 1 }) : bestFor(lib, { w: v.weight || "0", r: targetReps(v) || v.reps }); return b ? setText(b) : libSummary(lib); })();
+  const prBest = bestPR(lib, isTime(v) ? "t" : "r"), prText = prBest ? setText(prBest) : "";
   const rows = live ? liveSets(ex.id, v) : [];
   return `<article class="card panel" style="--dc:${META[day.id].color}">
     <div class="row" style="align-items:flex-start"><div class="grow" style="display:flex;flex-direction:column;gap:4px;min-width:0">${ex.label ? `<span class="label cat">${esc(ex.label)}</span>` : ""}<h2>${esc(v.name)}</h2></div><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-swap="${ex.id}">⇄ Swap</button><button class="iconbtn" data-editex="${ex.id}">Edit</button></div></div>
     ${variantChips}
     <div class="presc" style="align-items:center"><span class="big num grow">${esc(v.sets || "—")}</span>
       <span class="stepper" role="group" aria-label="Number of sets"><button data-step="${ex.id}" data-dir="-1" aria-label="One set fewer">−</button><span>${v.count || 1} set${(v.count || 1) === 1 ? "" : "s"}</span><button data-step="${ex.id}" data-dir="1" aria-label="One set more">+</button></span></div>
-    <div class="stats"><span><span class="label">Max</span><b>${mt ? esc(mt) : "—"}</b>${v.maxDate ? ` <small>${esc(fmtDate(v.maxDate, { day: "numeric", month: "short" }))}</small>` : ""}</span><span><span class="label">PR</span><b>${esc(prText) || "—"}</b></span>${lib ? `<button class="linkbtn" data-go="lib-${lib.id}">All PRs →</button>` : ""}</div>
-    ${live && setsDone(ex.id) ? (() => { const tp = topSet(v, getSets(ex.id).filter(x => x && x.done)); return tp ? `<p class="topset">Today's top set <b class="red">${esc(setText(tp))}</b> becomes your max when you finish.</p>` : ""; })() : ""}
+    <div class="stats"><span><span class="label">PR</span><b>${esc(prText) || "—"}</b>${prBest ? ` <small>${esc(fmtDate(prBest.date, { day: "numeric", month: "short" }))}</small>` : ""}</span>${mt && mt !== prText ? `<span class="last"><span class="label">Last</span>${esc(mt)}</span>` : ""}${lib ? `<button class="linkbtn" data-go="lib-${lib.id}">History →</button>` : ""}</div>
+    ${live && setsDone(ex.id) ? (() => { const tp = topSet(v, getSets(ex.id).filter(x => x && x.done)); return tp ? `<p class="topset">Today's best set: <b class="red">${esc(setText(tp))}</b>${beats(lib, tp) ? " · a new PR 🏆" : ""}</p>` : ""; })() : ""}
     ${v.notes ? `<p class="notes">${esc(v.notes)}</p>` : ""}
     ${sidesCard(v, ex.id, live)}
     ${infoCard(v, ex)}
@@ -1548,19 +1566,22 @@ function viewLibEx(r) {
   return `<div class="wrap">
     <div class="top"><button class="iconbtn" data-go="lib" aria-label="Back">←</button><span class="title">${esc(l.name)}</span><button class="iconbtn" id="renlib" data-id="${l.id}">Rename</button></div>
     ${u.length ? `<div class="chips">${u.map(x => `<button class="chip on" style="--dc:${META[x.day.id].color}" data-go="ex-${x.day.id}-${x.ex.id}">${esc(x.day.name)}</button>`).join("")}</div>` : `<p class="muted" style="margin:0">Not in the programme right now.</p>`}
-    <section class="card pad" style="display:flex;flex-direction:column;gap:10px">
-      <h3>Best by reps</h3>
+    ${(() => { const kind = l.prs.length ? prKind(l.prs[l.prs.length - 1]) : "r", b = bestPR(l, kind), steps = recordSteps(l, kind).reverse();
+      return b ? `<section class="prhero"><span class="label" style="color:var(--max)">Personal record</span><span class="big">${esc(setText(b))}</span><span class="muted" style="font-size:.86rem">${esc(fmtDate(b.date, { day: "numeric", month: "long", year: "numeric" }))}${kind === "r" && e1rm(b.w, b.r) ? ` · est. 1RM ${e1rm(b.w, b.r)} kg` : ""}</span></section>
+      ${steps.length > 1 ? `<section class="card pad" style="display:flex;flex-direction:column;gap:8px"><h3>How your record grew</h3><ol class="steps">${steps.map(p => `<li><b>${esc(setText(p))}</b><span class="muted">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "numeric" }))}</span></li>`).join("")}</ol></section>` : ""}`
+      : `<p class="muted" style="margin:0">No record yet. Finish a workout with this exercise and your best set becomes the PR.</p>`; })()}
+    <details class="card pad more"><summary>Best at each number of reps</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       ${table.filter(p => prKind(p) === "r").length ? `<div style="overflow-x:auto"><table class="prt"><thead><tr><th>Reps</th><th>Weight</th><th>Est. 1RM</th><th>Date</th></tr></thead><tbody>${table.filter(p => prKind(p) === "r").map(p => `<tr><td>${esc(p.r)}</td><td class="w">${esc(fmtW(p.w))}</td><td>${e1rm(p.w, p.r) ? e1rm(p.w, p.r) + " kg" : "—"}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "2-digit" }))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:0">No rep PRs yet.</p>`}
-      ${table.filter(p => prKind(p) === "t").length ? `<h3 style="margin-top:6px">Best times</h3><div style="overflow-x:auto"><table class="prt"><thead><tr><th>Load</th><th>Time</th><th>Date</th></tr></thead><tbody>${table.filter(p => prKind(p) === "t").map(p => `<tr><td>${esc(loadText(p.w) || "—")}</td><td class="w">${esc(fmtDur(p.t))}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "2-digit" }))}</td></tr>`).join("")}</tbody></table></div>` : ""}
-    </section>
+      ${table.filter(p => prKind(p) === "t").length ? `<h3 style="margin-top:6px">Best time at each load</h3><div style="overflow-x:auto"><table class="prt"><thead><tr><th>Load</th><th>Time</th><th>Date</th></tr></thead><tbody>${table.filter(p => prKind(p) === "t").map(p => `<tr><td>${esc(loadText(p.w) || "—")}</td><td class="w">${esc(fmtDur(p.t))}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "2-digit" }))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    </div></details>
     <section class="card pad" style="display:flex;flex-direction:column;gap:10px">
-      <h3>Log a PR</h3>
+      <h3>Add a set from outside the app</h3>
       <div class="row">${wInput("pw", "", "Weight (kg)")}<div class="field" style="max-width:130px"><label for="pr">Reps or time</label><input id="pr" placeholder="5 or 1:30"></div></div>
       <div class="field"><label for="pd">Date</label><input id="pd" type="date" value="${today()}"></div>
-      <button class="btn" style="background:var(--max);color:#fff" id="addpr" data-id="${l.id}">Save PR</button>
+      <button class="btn" style="background:var(--max);color:#fff" id="addpr" data-id="${l.id}">Save</button>
       <p class="muted" style="margin:0;font-size:.84rem">Tap BW for bodyweight. Add kg next to it for extra load (or a minus number for assistance). For timed exercises, enter a time like 45 s or 1:30; weight is optional.</p>
     </section>
-    ${all.length ? `<section class="card pad" style="display:flex;flex-direction:column;gap:6px"><h3>PR history</h3><div style="overflow-x:auto"><table class="prt"><tbody>${all.map(p => `<tr><td class="w">${esc(setText(p))}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "numeric" }))}</td><td style="text-align:right"><button data-delpr="${p.id}" data-id="${l.id}" aria-label="Delete PR">✕</button></td></tr>`).join("")}</tbody></table></div></section>` : ""}
+    ${all.length ? `<section class="card pad" style="display:flex;flex-direction:column;gap:6px"><h3>Saved sets</h3><div style="overflow-x:auto"><table class="prt"><tbody>${all.map(p => `<tr><td class="w">${esc(setText(p))}</td><td class="d">${esc(fmtDate(p.date, { day: "numeric", month: "short", year: "numeric" }))}</td><td style="text-align:right"><button data-delpr="${p.id}" data-id="${l.id}" aria-label="Delete PR">✕</button></td></tr>`).join("")}</tbody></table></div></section>` : ""}
     ${sessions.length ? `<section class="section"><span class="label">Recent sessions</span>${sessions.slice(0, 8).map(({ e, it }) => `<div class="card pad" style="padding:12px 14px"><b>${esc(fmtDate(e.date, { weekday: "short", day: "numeric", month: "short" }))}</b> <span class="muted">${esc(dayById(e.dayId)?.name || "")}</span><div class="num" style="font-size:.88rem">${esc(it.sets.map(setText).join(" · "))}</div></div>`).join("")}</section>` : ""}
     <div class="row"><button class="btn ghost grow" id="libadd" data-id="${l.id}">+ Add to a workout day</button>${u.length ? "" : `<button class="btn danger" id="libdel" data-id="${l.id}">Delete</button>`}</div>
   </div>${tabs("lib")}`;
@@ -1664,7 +1685,7 @@ function prToast(day, exId, st) {
   if (!st) return; const v = cur(findEx(day, exId).ex);
   const x = isTime(v) ? { w: st.w || "", t: st.t } : { w: st.w, r: st.r };
   const others = getSets(exId).filter(o => o && o.done && o !== st).map(o => isTime(v) ? { w: o.w || "", t: o.t } : { w: o.w, r: o.r });
-  const k = prKey(x), beatenToday = others.some(o => validPR(o) && prKey(o) === k && prVal(o) >= prVal(x));
+  const beatenToday = others.some(o => validPR(o) && prKind(o) === prKind(x) && !better(x, o));
   if (!beatenToday && beats(libByName(v.name), x)) toast(`New PR: ${setText(x)} 🏆`);
 }
 const stripSide = x => { const c = Object.assign({}, x); delete c.side; return c; };
@@ -1678,7 +1699,8 @@ function sessionPRs(day) { // records this workout has beaten so far
   const out = [];
   allEx(day).forEach(e => {
     const v = cur(e), lib = libByName(v.name) || { prs: [] };
-    bestPerKey(doneSetsOf(e, v)).forEach(x => { if (beats(lib, x)) { const b = bestFor(lib, x); out.push({ name: v.name, text: setText(x), was: b ? setText(b) : "" }); } });
+    const x = topOf(doneSetsOf(e, v));
+    if (x && beats(lib, x)) { const b = bestPR(lib, prKind(x)); out.push({ name: v.name, text: setText(x), was: b ? setText(b) : "" }); }
   });
   return out;
 }
@@ -1689,11 +1711,12 @@ function finishDay(day) {
   const items = allEx(day).filter(e => setsDone(e.id) > 0).map(e => {
     const v = cur(e), sets = doneSetsOf(e, v);
     const prs = [], prx = [];
-    // the best set per rep count (or per load) goes to the exercise database if it beats the record
-    bestPerKey(sets).forEach(x => {
-      const lb = libByName(v.name), before = bestFor(lb, x), had = !!(lb && lb.prs.length);
-      if (addPR(v.name, x, date)) { prs.push(setText(x)); prx.push({ text: setText(x), was: before ? setText(before) : "", first: before ? "" : had ? (prKind(x) === "t" ? "load" : "reps") : "exercise" }); }
-    });
+    // your best set today becomes the PR if it beats your all-time best
+    const top = topOf(sets);
+    if (top) {
+      const before = bestPR(libByName(v.name), prKind(top));
+      if (addPR(v.name, top, date)) { prs.push(setText(top)); prx.push({ text: setText(top), was: before ? setText(before) : "", first: before ? "" : "exercise" }); }
+    }
     // working max follows what you actually lifted
     const tp = topSet(v, sets);
     if (tp) {
@@ -2021,10 +2044,10 @@ document.addEventListener("click", e => {
     const l = S.lib.find(x => x.id === d.id), w = readW("pw"), rt = parseRT(document.getElementById("pr").value), dt = document.getElementById("pd").value || today();
     const entry = { w, ...rt };
     if (rt.t == null && !(parseW(w) && isNumR(rt.r))) { toast("Enter a weight (or BW) and reps, or a time like 1:30"); return; }
-    const best = bestFor(l, entry), isPR = !best || prVal(entry) > prVal(best);
+    const best = bestPR(l, prKind(entry)), isPR = !best || better(entry, best);
     const e2 = { id: uid(), w, date: dt }; if (rt.t != null) e2.t = rt.t; else e2.r = rt.r;
     l.prs.push(e2); save(); render();
-    toast(isPR ? `PR saved: ${setText(entry)} 🏆` : `Saved. Your best is still ${setText(best)}`);
+    toast(isPR ? `New PR: ${setText(entry)} 🏆` : `Saved. Your PR is still ${setText(best)}`);
     return;
   }
   if (d.delpr) { const l = S.lib.find(x => x.id === d.id); ask("Delete this PR entry?", "Delete", () => { l.prs = l.prs.filter(p => p.id !== d.delpr); save(); render(); }); return; }
