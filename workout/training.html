@@ -1362,7 +1362,7 @@ function tickSw() {
   if (el) el.value = fmtClock(e);
   if (swRun.target && e >= swRun.target && !swRun.hit) { swRun.hit = true; try { navigator.vibrate && navigator.vibrate([150, 80, 150]); } catch {} toast("Target time reached"); }
 }
-function startRest() { if (!timerInt) { timerEnd = Date.now() + 90000; timerInt = setInterval(tickTimer, 250); } }
+function startRest() { if (!timerInt) { timerEnd = Date.now() + 60000; timerInt = setInterval(tickTimer, 250); } }
 function stopSw(markDone) {
   if (!swRun) return null;
   const { exId, i } = swRun, secs = swElapsed();
