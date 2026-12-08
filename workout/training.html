@@ -824,8 +824,27 @@ function e1rm(w, r) { const p = parseW(w); if (!p || p.bw || !isNumR(r) || +r < 
 function targetReps(v) { const m = String(v.sets || "").match(/[×x]\s*(\d+)/); return m ? m[1] : (isNumR(v.reps) ? String(v.reps) : ""); }
 function getSets(exId) { return (S.active && S.active.sets && S.active.sets[exId]) || []; }
 function setsDone(exId) { return getSets(exId).filter(s => s && s.done).length; }
+function lastSessionSets(v) { // this exercise's sets from the most recent logged workout
+  let best = null;
+  (S.log || []).forEach(e => (e.items || []).forEach(it => {
+    if (norm(it.name) !== norm(v.name) || !Array.isArray(it.sets) || !it.sets.length) return;
+    const k = e.date + (e.at || "");
+    if (!best || k > best.k) best = { k, date: e.date, sets: it.sets };
+  }));
+  return best;
+}
 function setDefault(v, arr, i) {
   const prev = arr[i - (v.sides ? 2 : 1)], side = sideOf(v, i);
+  const last = lastSessionSets(v);
+  if (last) { // same set as last time (same side for left/right); extra sets copy the last one
+    const list = side && last.sets.some(x => x.side) ? last.sets.filter(x => x.side === side) : last.sets.filter(x => !side || !x.side || x.side === side);
+    const n = side ? Math.floor(i / 2) : i, pick = list[n] || list[list.length - 1];
+    if (pick && (isTime(v) ? pick.t != null : String(pick.r ?? "").trim() !== "")) {
+      const b = isTime(v) ? { w: pick.w || "", t: pick.t, done: false, src: "last" } : { w: pick.w ?? "", r: String(pick.r), done: false, src: "last" };
+      if (side) b.side = side;
+      return b;
+    }
+  }
   const base = isTime(v) ? { w: prev ? prev.w : (v.weight || ""), t: prev ? prev.t : targetTime(v), done: false } : { w: prev ? prev.w : (v.weight || ""), r: prev ? prev.r : targetReps(v), done: false };
   if (side) base.side = side;
   return base;
@@ -1340,17 +1359,18 @@ function infoCard(v, ex) {
 let swRun = null, swInt = null;
 const swElapsed = () => swRun ? Math.floor((Date.now() - swRun.start) / 1000) : 0;
 function setLogHtml(ex, v, rows) {
+  const lastS = lastSessionSets(v), from = lastS ? ` · pre-filled from ${fmtDate(lastS.date)}` : "";
   const wInp = (st, i) => `<div class="wt"><button type="button" class="bw ${parseW(st.w)?.bw ? "on" : ""}" data-bwt="sw-${ex.id}-${i}" aria-pressed="${!!parseW(st.w)?.bw}">BW</button><input id="sw-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" inputmode="decimal" aria-label="Set ${i + 1} weight" value="${esc(parseW(st.w) ? (parseW(st.w).bw ? (parseW(st.w).kg || "") : parseW(st.w).kg) : (st.w || ""))}" placeholder="${parseW(st.w)?.bw ? "+ kg" : "kg"}"></div>`;
   if (isTime(v)) {
     const showW = !!loadText(v.weight);
-    return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""} · time (m:ss), ▶ to time it, then ✓</span>
+    return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""}${from} · time (m:ss), ▶ to time it, then ✓</span>
       ${rows.map((st, i) => { const run = swRun && swRun.exId === ex.id && swRun.i === i; return `<div class="setrow tm ${showW ? "" : "now"} ${st.done ? "done" : ""} ${v.sides ? "sd s" + sideOf(v, i) : ""}"><span class="ix">${rowLabel(v, i)}</span>
         ${showW ? wInp(st, i) : ""}
         <input id="st-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" aria-label="Set ${i + 1} time" value="${esc(run ? fmtClock(swElapsed()) : fmtClock(st.t))}" placeholder="m:ss">
         <button class="swt ${run ? "run" : ""}" data-swt="${ex.id}" data-i="${i}" aria-label="${run ? "Stop" : "Start"} stopwatch for set ${i + 1}">${run ? "■" : "▶"}</button>
         <button class="chk" data-chk="${ex.id}" data-i="${i}" aria-label="Set ${i + 1} done">✓</button></div>`; }).join("")}</div>`;
   }
-  return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""} · weight × reps, then ✓</span>
+  return `<div class="setlog"><span class="label">Log your sets${v.sides ? " · left and right" : ""}${from} · weight × reps, then ✓</span>
     ${rows.map((st, i) => `<div class="setrow ${st.done ? "done" : ""} ${v.sides ? "sd s" + sideOf(v, i) : ""}"><span class="ix">${rowLabel(v, i)}</span>
       ${wInp(st, i)}
       <span class="x">×</span><input id="sr-${ex.id}-${i}" data-sx="${ex.id}" data-si="${i}" aria-label="Set ${i + 1} reps" value="${esc(st.r)}" placeholder="reps">
@@ -1905,7 +1925,7 @@ function updSet(exId, i) { // read a set row's inputs into the session
   // later sets you haven't touched follow this one
   const fv = cur(f.ex), step = fv.sides ? 2 : 1;
   for (let j = i + step; j < arr.length; j += step) {
-    if (arr[j].done || arr[j].touched) continue;
+    if (arr[j].done || arr[j].touched || arr[j].src === "last") continue; // sets pre-filled from last time keep their own values
     arr[j].w = arr[i].w; if ("r" in arr[i]) arr[j].r = arr[i].r; if ("t" in arr[i]) arr[j].t = arr[i].t;
     const t2 = document.getElementById(`st-${exId}-${j}`); if (t2) t2.value = fmtClock(arr[j].t);
     const w2 = document.getElementById(`sw-${exId}-${j}`), r2 = document.getElementById(`sr-${exId}-${j}`), p = parseW(arr[j].w);
