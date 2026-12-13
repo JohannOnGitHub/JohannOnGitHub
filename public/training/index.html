@@ -339,6 +339,7 @@ body.dnd, body.dnd * { -webkit-user-select: none; user-select: none; cursor: gra
 .steps li { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; }
 .steps li:first-child b { color: var(--max); }
 details.more summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.pastlink { border: 0; background: transparent; color: #fff; opacity: .85; text-decoration: underline; padding: 0; font-size: .86rem; align-self: flex-start; }
 .toast button { margin-left: 10px; border: 0; background: transparent; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
 textarea.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; min-height: 120px; }
 @media (prefers-reduced-motion: no-preference) { .btn, .chip, .set, .ex { transition: background-color .15s, border-color .15s, transform .1s; } .set:active, .btn:active { transform: scale(.97); } }
@@ -831,10 +832,12 @@ function e1rm(w, r) { const p = parseW(w); if (!p || p.bw || !isNumR(r) || +r < 
 function targetReps(v) { const m = String(v.sets || "").match(/[×x]\s*(\d+)/); return m ? m[1] : (isNumR(v.reps) ? String(v.reps) : ""); }
 function getSets(exId) { return (S.active && S.active.sets && S.active.sets[exId]) || []; }
 function setsDone(exId) { return getSets(exId).filter(s => s && s.done).length; }
-function lastSessionSets(v) { // this exercise's sets from the most recent logged workout
+function lastSessionSets(v) { // this exercise's sets from the most recent logged workout (before the day being logged)
   let best = null;
+  const before = S.active && S.active.date && S.active.date < today() ? S.active.date : null;
   (S.log || []).forEach(e => (e.items || []).forEach(it => {
     if (norm(it.name) !== norm(v.name) || !Array.isArray(it.sets) || !it.sets.length) return;
+    if (before && e.date >= before) return;
     const k = e.date + (e.at || "");
     if (!best || k > best.k) best = { k, date: e.date, sets: it.sets };
   }));
@@ -1086,7 +1089,7 @@ function viewHome() {
       <div class="row"><h3 class="grow">This week</h3><span class="label num">${doneCount}/${strengthDays().length} strength</span></div>
       ${weekStrip()}
       ${threeStatus(ws)}
-      <button class="btn ghost small" data-go="calendar">Open calendar</button>
+      <div class="row"><button class="btn ghost small grow" data-go="calendar">Open calendar</button><button class="btn ghost small grow" data-past="">+ Log a past workout</button></div>
     </section>
     <section class="section">
       <span class="label">The programme · choose today's workout</span>
@@ -1121,12 +1124,13 @@ function viewDay(r) {
   let total = 0, done = 0;
   if (live) allEx(day).forEach(e => { const c = rowCount(cur(e)); total += c; done += Math.min(c, setsDone(e.id)); });
   const head = `<div class="dayhead" style="--dc:${color}">
-    <span class="label" style="color:rgba(255,255,255,.85)">${day.kind === "strength" ? "Strength day" : day.kind === "cardio" ? "Cardio & mobility" : "Session"}</span>
+    <span class="label" style="color:rgba(255,255,255,.85)">${live && S.active.date !== today() ? `Logging a past workout · ${esc(fmtDate(S.active.date, { weekday: "long", day: "numeric", month: "long" }))}` : day.kind === "strength" ? "Strength day" : day.kind === "cardio" ? "Cardio & mobility" : "Session"}</span>
     <h1 style="font-size:2.2rem">${esc(day.name)}</h1><p>${esc(day.focus)}</p>
     ${live ? `<div class="progress"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></div>${(() => { const sp = sessionPRs(day); return sp.length ? `<div class="prsofar">🏆 <b>${sp.length} PR${sp.length === 1 ? "" : "s"} so far</b> · ${sp.map(p => esc(p.name + " " + p.text)).join(" · ")}</div>` : ""; })()}
     <span class="num" style="font-size:.86rem">${done} of ${total} sets done${S.active.date !== today() ? ` · logging for ${esc(fmtDate(S.active.date))}` : ""}</span>
       <div class="row"><button class="btn grow" id="finish">Finish &amp; log workout</button><button class="btn ghost" id="discard">Discard</button></div>`
-      : `<div class="row"><button class="btn grow" id="start">Start workout</button><button class="btn ghost" id="quicklog">Log as done</button></div>`}
+      : `<div class="row"><button class="btn grow" id="start">Start workout</button><button class="btn ghost" id="quicklog">Log as done</button></div>
+      <button class="pastlink" data-past="${day.id}">Forgot to log? Add a past session →</button>`}
   </div>`;
   const secs = day.sections.map((sec, si) => {
     let html = `<section class="section"><span class="label">${esc(sec.title)}</span><div class="list">`;
@@ -1668,6 +1672,21 @@ function swapSheet(day, ex, altOnly) {
   });
 }
 
+function pastSheet(dayId) {
+  const y = dkey(addDays(new Date(), -1));
+  sheet(`<h3>Log a past workout</h3>
+    <div class="field"><label for="pastdate">Date</label><input id="pastdate" type="date" value="${y}" max="${today()}"></div>
+    <div class="field"><label for="pastday">Workout</label><select id="pastday">${S.days.map(d => `<option value="${d.id}" ${d.id === (dayId || (nextUp() || S.days[0]).id) ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>
+    <button class="btn" id="pastsets">Enter the sets</button>
+    <button class="btn ghost" id="pastdone">Just mark it as done</button>
+    <button class="btn ghost" data-close="1">Cancel</button>
+    <p class="muted" style="margin:0;font-size:.84rem">Sets are pre-filled from the session before that date. Finish it to save it on that day. PRs count with that date.</p>`, layer => {
+    const pick = () => { const dt = layer.querySelector("#pastdate").value, d = dayById(layer.querySelector("#pastday").value); if (!dt || dt > today()) { toast("Pick a date up to today"); return null; } return { dt, d }; };
+    layer.querySelector("#pastsets").onclick = () => { const x = pick(); if (!x) return; closeSheet(); startDay(x.d, x.dt); };
+    layer.querySelector("#pastdone").onclick = () => { const x = pick(); if (!x) return; closeSheet(); logEntry(x.d.id, x.dt, x.d.kind === "cardio" ? [{ name: cur(x.d.sections[0].items[0]).name }] : []); save(); calSel = x.dt; calMonth = null; toast(`${x.d.name} logged on ${fmtDate(x.dt)}`); go("calendar"); };
+  });
+}
+
 function viewBackup() {
   return `<div class="wrap">
     <div class="top"><span class="title">Backup &amp; settings</span></div>
@@ -1746,7 +1765,8 @@ function finishDay(day) {
     }
     // working max follows what you actually lifted
     const tp = topSet(v, sets);
-    if (tp) {
+    const newer = S.log.some(x => x.date > date && (x.items || []).some(it => norm(it.name) === norm(v.name)));
+    if (tp && !newer) {
       const nw = String(tp.w || ""), nr = isTime(v) ? fmtDur(tp.t) : String(tp.r);
       if (nw !== String(v.weight || "") || nr !== String(v.reps || "")) {
         if (v.weight || v.reps) (v.history = v.history || []).push({ weight: v.weight, reps: v.reps, date: v.maxDate || date });
@@ -1970,6 +1990,7 @@ document.addEventListener("click", e => {
   if (d.go !== undefined) { go(d.go); return; }
   if (t.id === "edit") { editMode = !editMode; render(); return; }
   if (t.id === "start" && day) { startDay(day); return; }
+  if (d.past !== undefined) { pastSheet(d.past || null); return; }
   if (t.id === "quicklog" && day) { logEntry(day.id, today(), day.kind === "cardio" ? [{ name: cur(day.sections[0].items[0]).name }] : []); save(); toast(`${day.name} logged for today`); calSel = today(); calMonth = null; go("calendar"); return; }
   if (t.id === "finish" && day) { const any = allEx(day).some(x => setsDone(x.id)); if (any) finishDay(day); else ask("No sets ticked yet. Log the workout anyway?", "Log it", () => finishDay(day), false); return; }
   if (t.id === "discard" && day) { ask("Discard this workout? Nothing will be logged.", "Discard", () => { clearInterval(swInt); swRun = null; S.active = null; save(); render(); }); return; }
