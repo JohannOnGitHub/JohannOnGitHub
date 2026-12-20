@@ -243,3 +243,41 @@ export const Pack = () => (
     <path d="M36 52h24" stroke="#fff" strokeOpacity="0.4" strokeWidth="2" />
   </Art>
 )
+
+// ---------- Waxing tools ----------
+
+export const Trestles = () => (
+  <Art label="Ski resting base-up on two trestles">
+    <path d="M6 40h84v7H6z" fill="#2a7fd4" />
+    <path d="M6 40h84v2.5H6z" fill="#9cc3e6" />
+    <rect x="40" y="47" width="16" height="8" rx="2" fill={INK} />
+    {[18, 74].map((x) => (
+      <g key={x}>
+        <rect x={x - 9} y="47" width="18" height="5" rx="1.5" fill="#d9b37a" />
+        <path d={`M${x - 6} 52l-6 30M${x + 6} 52l6 30`} stroke="#b88d55" strokeWidth="4" strokeLinecap="round" />
+        <path d={`M${x - 10} 70h20`} stroke="#b88d55" strokeWidth="3" />
+      </g>
+    ))}
+  </Art>
+)
+
+export const Scraper = () => (
+  <Art label="Plastic scraper lifting wax off the base">
+    <path d="M6 64h84v8H6z" fill="#2a7fd4" />
+    <path d="M6 64h84v3H6z" fill="#f2b84b" opacity="0.6" />
+    <rect x="34" y="26" width="34" height="40" rx="4" fill="#7fd1e6" stroke={INK} strokeWidth="2" transform="rotate(-14 51 46)" />
+    <path d="M22 60c-3-4 0-8 4-6M16 58c-2-3 1-6 4-4M28 62c-2-3 1-5 3-4" stroke="#f2b84b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    <path d="M74 52l8 0" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+    <path d="M78 48l4 4-4 4" stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </Art>
+)
+
+export const Brush = () => (
+  <Art label="Nylon brush on a ski base">
+    <path d="M6 66h84v8H6z" fill="#2a7fd4" />
+    <path d="M6 66h84v3H6z" fill="#cfe2f5" />
+    <rect x="26" y="34" width="44" height="16" rx="6" fill="#3f5873" />
+    <path d="M30 50v14M36 50v14M42 50v14M48 50v14M54 50v14M60 50v14M66 50v14" stroke="#e8eef5" strokeWidth="3" strokeLinecap="round" />
+    <path d="M30 26h36" stroke="#9cc3e6" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
+  </Art>
+)

@@ -76,6 +76,79 @@ export function GearCareGuide() {
 }
 
 // ---------------------------------------------------------------------------------------
+// Waxing at home
+
+const WAX_KIT: { what: string; sv: string; note: string }[] = [
+  { what: 'Glide wax for the snow you ski', sv: 'glidvalla', note: 'Fluor-free. Go by the temperature range on the packet: around −8 °C and colder for Nordic midwinter, a warmer one for spring.' },
+  { what: 'Waxing iron', sv: 'vallajärn', note: 'Or an old clothes iron with no steam holes, never used for clothes again.' },
+  { what: 'Plastic scraper', sv: 'plastsickel', note: '' },
+  { what: 'Nylon brush', sv: 'nylonborste', note: '' },
+  { what: 'Two trestles and two towels', sv: 'träbockar', note: 'Or a ski vise (skidstäd). Waist height is kindest to your back.' },
+  { what: 'A rubber band for the brakes', sv: 'gummiband', note: 'Some edge kits include an elastic brake band.' },
+  { what: 'Kitchen paper or a rag', sv: 'hushållspapper / trasa', note: '' },
+  { what: 'Cardboard for the floor', sv: 'kartong', note: 'Plus an extension cord (förlängningssladd), fully unrolled, if there is no socket nearby.' },
+]
+
+type Step = { art: ReactNode; title: string; steps: string[] }
+const WAX_STEPS: Step[] = [
+  { art: <A.Trestles />, title: 'Set up', steps: ['Cardboard on the floor, a towel over each trestle, the trestles a bit less than a ski-length apart.', 'Hold the brakes up: press down the pedal under the binding heel so the arms lift, then loop the band over the binding and around both arms.', 'Lay the ski base-up with the binding hanging free between the trestles. It should lie flat and steady.', 'Wipe the base tip to tail with kitchen paper.'] },
+  { art: <A.WaxIron />, title: 'Iron the wax in', steps: ['Heat the iron to the temperature on the wax packet (with a clothes iron: steam off, start on the wool setting).', 'Hold the wax against the iron and drip two lines along the base, one near each edge, tip to tail. Be generous on wide skis.', 'Iron slowly from tip to tail, never stopping, 3–4 passes until all the base is covered in melted wax.', 'The top of the ski should feel warm, not hot. If the wax smokes, turn the iron down.'] },
+  { art: <A.Storage />, title: 'Let it cool', steps: ['At least an hour, overnight if you can. The base soaks up the wax while it cools.'] },
+  { art: <A.Scraper />, title: 'Scrape', steps: ['Hold the scraper in both hands, tilted slightly towards you, and pull it from tip to tail in long, firm strokes.', 'Keep going until hardly any flakes come off.', 'Use the corner of the scraper to clear wax off the edges and sidewalls.'] },
+  { art: <A.Brush />, title: 'Brush and finish', steps: ['10–15 light strokes tip to tail with the nylon brush. It opens the base so it glides.', 'Wipe off the dust. The base should look smooth with a slight shine, not waxy.', 'Take off the band so the brakes work, and wipe the iron while it is still warm.'] },
+]
+
+export function WaxGuide() {
+  return (
+    <section className="panel guide" id="wax-guide">
+      <div className="guide-head">
+        <div>
+          <span className="label">Guide</span>
+          <h2>Wax your skis at home</h2>
+        </div>
+      </div>
+      <p className="small muted">About 30 minutes of work a round, plus cooling. Skis that sat bare all summer get 2–3 rounds before the season; after that, every 3–5 ski days or when the base looks white and dry.</p>
+
+      <details className="guide-more" open>
+        <summary>What you need</summary>
+        <ul className="wax-kit">
+          {WAX_KIT.map((k) => (
+            <li key={k.what}>
+              <b>{k.what}</b> <span className="wax-sv">{k.sv}</span>
+              {k.note && <span className="small muted" style={{ display: 'block' }}>{k.note}</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="note">In Swedish shops, a <b>vallakit</b> often has the wax, scraper and brush in one box.</p>
+      </details>
+
+      <ol className="guide-cards wax-steps">
+        {WAX_STEPS.map((s, i) => (
+          <li key={s.title} className="guide-card">
+            <div className="guide-art">{s.art}</div>
+            <div>
+              <h3><span className="wax-n">{i + 1}</span>{s.title}</h3>
+              <ul>{s.steps.map((t) => <li key={t}>{t}</li>)}</ul>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <p className="guide-tip">No time or iron? A ski shop machine wax (vallning) costs about 100–300 kr. A rub-on liquid wax (flytande glidvalla) works for a day or two, but doesn’t feed a dry base the way ironing does.</p>
+      <details className="guide-more">
+        <summary>Edges: a quick touch-up</summary>
+        <ul className="small">
+          <li>Only when the edges skid on hard snow, or after a rock. A 2-in-1 stone (diamond and ceramic) is all you need.</li>
+          <li>Wet the stone, lay it flat on the <b>side edge</b> and make 5–10 light passes tip to tail with the diamond side, then a few with the ceramic side to polish.</li>
+          <li>Leave filing to a shop unless the edges are really damaged: a file takes off a lot of steel.</li>
+          <li>Park skis: dull the edges on the first 10–15 cm of tip and tail so they don’t catch on rails.</li>
+        </ul>
+      </details>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------
 // Layering
 
 type Layer = { art: ReactNode; name: string; why: string; kind: ClothingItem['layer'] }

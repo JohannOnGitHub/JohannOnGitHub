@@ -3,7 +3,7 @@ import { Seg, STATUS, StatusSelect, toast } from '../components/ui'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
-import { GearCareGuide } from './Guides'
+import { GearCareGuide, WaxGuide } from './Guides'
 import type { Discipline, GearItem, Status } from '../lib/types'
 
 export const DISCIPLINES: Record<Discipline | 'shared', string> = {
@@ -72,6 +72,7 @@ export default function Gear() {
         <AddGear discipline={tab} />
       </section>
       <GearCareGuide />
+      <WaxGuide />
     </>
   )
 }
