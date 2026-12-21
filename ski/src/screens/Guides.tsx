@@ -28,7 +28,7 @@ const CARE: Record<Phase, Card[]> = {
     { art: <A.Helmet />, title: 'Helmet and goggles', steps: ['Replace a helmet after any hard impact, or about every five years.', 'Check the goggle foam and strap; a scratched lens is worth replacing.'] },
   ],
   during: [
-    { art: <A.WaxIron />, title: 'Wax often', steps: ['Hot wax every 3–5 ski days, or as soon as the base looks white and dry.', 'Match the wax to the snow temperature; scrape and brush when it has cooled.', 'Cold, dry Nordic snow wears wax off fastest.'] },
+    { art: <A.WaxIron />, title: 'Wax often', steps: ['Hot wax every 3–5 ski days, or as soon as the base looks white and dry.', 'Match the wax to the snow temperature; scrape and brush when it has cooled.', 'Cold, dry snow wears wax off fastest.'] },
     { art: <A.EdgeTool />, title: 'Keep edges sharp', steps: ['Wipe skis dry after each day so edges don’t rust.', 'Touch up with a diamond stone after a few days, or after a rock: a quick pass on the side edge.'] },
     { art: <A.Dryer />, title: 'Dry boots and gloves', steps: ['Open the buckles and take the liners out every evening.', 'Dry at room temperature or on a boot dryer on low; never on a radiator or by a fire (it shrinks liners and glue).'] },
     { art: <A.Skins />, title: 'Skins after a tour', steps: ['Fold glue to glue, or onto the cheat sheet.', 'Let them dry at room temperature, away from heat, before packing them again.'] },
@@ -78,15 +78,15 @@ export function GearCareGuide() {
 // ---------------------------------------------------------------------------------------
 // Waxing at home
 
-const WAX_KIT: { what: string; sv: string; note: string }[] = [
-  { what: 'Glide wax for the snow you ski', sv: 'glidvalla', note: 'Fluor-free. Go by the temperature range on the packet: around −8 °C and colder for Nordic midwinter, a warmer one for spring.' },
-  { what: 'Waxing iron', sv: 'vallajärn', note: 'Or an old clothes iron with no steam holes, never used for clothes again.' },
-  { what: 'Plastic scraper', sv: 'plastsickel', note: '' },
-  { what: 'Nylon brush', sv: 'nylonborste', note: '' },
-  { what: 'Two trestles and two towels', sv: 'träbockar', note: 'Or a ski vise (skidstäd). Waist height is kindest to your back.' },
-  { what: 'A rubber band for the brakes', sv: 'gummiband', note: 'Some edge kits include an elastic brake band.' },
-  { what: 'Kitchen paper or a rag', sv: 'hushållspapper / trasa', note: '' },
-  { what: 'Cardboard for the floor', sv: 'kartong', note: 'Plus an extension cord (förlängningssladd), fully unrolled, if there is no socket nearby.' },
+const WAX_KIT: { what: string; note: string }[] = [
+  { what: 'Glide wax for the snow you ski', note: 'Fluor-free. Go by the temperature range on the packet: a cold-snow wax for midwinter, a warmer one for spring.' },
+  { what: 'Waxing iron', note: 'Or an old clothes iron with no steam holes, never used for clothes again.' },
+  { what: 'Plastic scraper', note: '' },
+  { what: 'Nylon brush', note: '' },
+  { what: 'Two trestles and two towels', note: 'Or a ski vise. Waist height is kindest to your back.' },
+  { what: 'A rubber band for the brakes', note: 'Some edge kits include an elastic brake band.' },
+  { what: 'Kitchen paper or a rag', note: '' },
+  { what: 'Cardboard for the floor', note: 'Plus an extension cord, fully unrolled, if there is no socket nearby.' },
 ]
 
 type Step = { art: ReactNode; title: string; steps: string[] }
@@ -114,12 +114,12 @@ export function WaxGuide() {
         <ul className="wax-kit">
           {WAX_KIT.map((k) => (
             <li key={k.what}>
-              <b>{k.what}</b> <span className="wax-sv">{k.sv}</span>
+              <b>{k.what}</b>
               {k.note && <span className="small muted" style={{ display: 'block' }}>{k.note}</span>}
             </li>
           ))}
         </ul>
-        <p className="note">In Swedish shops, a <b>vallakit</b> often has the wax, scraper and brush in one box.</p>
+        <p className="note">Ski shops often sell a waxing kit with the wax, scraper and brush in one box.</p>
       </details>
 
       <ol className="guide-cards wax-steps">
@@ -134,7 +134,7 @@ export function WaxGuide() {
         ))}
       </ol>
 
-      <p className="guide-tip">No time or iron? A ski shop machine wax (vallning) costs about 100–300 kr. A rub-on liquid wax (flytande glidvalla) works for a day or two, but doesn’t feed a dry base the way ironing does.</p>
+      <p className="guide-tip">No time or iron? Most ski shops will machine-wax your skis quickly and cheaply. A rub-on or liquid wax works for a day or two, but doesn’t feed a dry base the way ironing does.</p>
       <details className="guide-more">
         <summary>Edges: a quick touch-up</summary>
         <ul className="small">

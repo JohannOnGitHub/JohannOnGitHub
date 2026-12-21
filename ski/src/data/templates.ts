@@ -79,7 +79,7 @@ const CLOTHING: C[] = [
 ]
 
 export const CONDITIONS: Record<CondId, { name: string; hint: string }> = {
-  cold: { name: 'Deep cold', hint: 'Below −15 °C, or wind chill. Typical in Sweden in January.' },
+  cold: { name: 'Deep cold', hint: 'Below −15 °C, or strong wind chill. Common in midwinter up north and high up.' },
   normal: { name: 'Normal winter', hint: '−15 to −2 °C, dry.' },
   spring: { name: 'Spring and sun', hint: 'Above 0 °C, corn snow, strong sun.' },
   storm: { name: 'Storm and wet', hint: 'Snowing, raining or windy, flat light.' },
