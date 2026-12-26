@@ -634,3 +634,10 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .wax-sv { font-size: 0.78rem; font-style: italic; color: var(--accent); margin-left: 4px; }
 .wax-steps { list-style: none; margin: 0; padding: 0; }
 .wax-n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 0.75rem var(--f-body); vertical-align: 2px; }
+
+/* Trip packing list */
+.pack-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; align-items: start; }
+.pack-row { grid-template-columns: minmax(0, 1fr) auto; }
+.pack-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; cursor: pointer; min-width: 0; }
+.pack-check input { margin-top: 2px; }
+.pack-row .icon-x { width: 28px; height: 28px; }

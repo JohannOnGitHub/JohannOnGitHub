@@ -59,6 +59,8 @@ export type Trip = Rec & {
   travelChoice: string // chosen travel option id, or ''
   plan: string // free text: bookings, times, who
   checklist: Record<string, boolean>
+  packExtra?: { id: string; name: string }[] // items you added to this trip's packing list
+  packHidden?: string[] // packing items you removed from this trip
   dayTypes?: Record<string, DayKind> // per date; missing means a ski day
   source?: string // e.g. "Trips Calendar" when copied from there
   bookings?: string[] // booked items and costs from the source

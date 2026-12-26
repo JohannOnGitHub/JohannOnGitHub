@@ -11,7 +11,8 @@ import { getHome } from '../data/home'
 import { avalanche, depthOn, forecast, history, verdict, weatherLabel, type Forecast } from '../lib/conditions'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { DAY_KIND, setDayKind, skiDayCount, tripDays } from '../lib/tripDays'
-import type { CondId, DayKind, Discipline, SkiType, Trip } from '../lib/types'
+import { packConditions, tripExtras } from '../lib/packing'
+import type { DayKind, Discipline, SkiType, Trip } from '../lib/types'
 
 export default function Trips({ tripId, planResort = null, go }: { tripId: string | null; planResort?: string | null; go: (h: string) => void }) {
   const all = useStore((s) => s.trips)
@@ -427,48 +428,100 @@ const FragmentRow = ({ a, b }: { a: React.ReactNode; b: string }) => (<>{a}<span
 
 // ---------------- Packing ----------------
 
+const COVERS: Record<string, RegExp> = { 'auto-warmers': /warmer/i, 'auto-sun': /sunscreen|lip balm|spf/i, 'auto-glacier': /category 4|glacier glass/i, 'auto-charger': /charger|power ?bank/i }
+const covered = (id: string, rows: { name: string; model?: string }[]) => !!COVERS[id] && rows.some((x) => COVERS[id].test(`${x.name} ${x.model ?? ''}`))
+
 const NEEDS: Record<SkiType, Discipline[]> = { piste: ['allmountain'], freeride: ['allmountain'], park: ['park'], touring: ['touring', 'allmountain'] }
 
 function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void }) {
   const gearAll = useStore((s) => s.gear)
   const clothesAll = useStore((s) => s.clothing)
+  const r = resortById(trip.resortId)
+  const fc = useAsync(r && isFinite(r.lat) ? `fc:${r.id}` : null, () => forecast(r!))
+  const plan = packConditions(trip, r, fc.data)
+  const hidden = new Set(trip.packHidden ?? [])
   const disciplines = new Set(trip.types.flatMap((t) => NEEDS[t]))
-  const gear = live(gearAll).filter((g) => (g.discipline === 'shared' || disciplines.has(g.discipline as Discipline)) && (g.essential || g.status === 'have') && g.status !== 'na')
-  const conds = new Set<CondId>(['normal'])
-  const m = Number(trip.start.slice(5, 7))
-  if (m === 12 || m <= 2) conds.add('cold')
-  if (m >= 3 && m <= 6) conds.add('spring')
-  conds.add('storm')
-  if (trip.types.includes('touring')) conds.add('uphill')
-  const clothes = live(clothesAll).filter((c) => c.conditions.some((x) => conds.has(x)) && c.status !== 'na')
-  const missing = [...gear, ...clothes].filter((x) => x.status === 'missing' || x.status === 'unknown')
+  type Row = { id: string; name: string; model?: string; status?: string; why?: string; custom?: boolean }
+  const gear: Row[] = live(gearAll)
+    .filter((g) => (g.discipline === 'shared' || disciplines.has(g.discipline as Discipline)) && (g.essential || g.status === 'have') && g.status !== 'na')
+    .map((g) => ({ id: g.id, name: g.slot, model: g.model, status: g.status }))
+  const clothes: Row[] = live(clothesAll)
+    .filter((c) => c.conditions.some((x) => plan.conds.has(x)) && c.status !== 'na')
+    .map((c) => ({ id: c.id, name: c.name, model: c.model, status: c.status }))
+  const extras: Row[] = [
+    // Skip a suggestion your own gear or clothing list already covers (e.g. hand warmers, sunscreen).
+    ...tripExtras(trip, r, plan).filter((x) => !covered(x.id, [...gear, ...clothes])).map((x) => ({ id: x.id, name: x.name, why: x.why })),
+    ...(trip.packExtra ?? []).map((x) => ({ id: x.id, name: x.name, custom: true })),
+  ]
+  const cols = [{ title: 'Gear', rows: gear }, { title: 'Clothing', rows: clothes }, { title: 'For this trip', rows: extras }].map((c) => ({ ...c, rows: c.rows.filter((x) => !hidden.has(x.id)) }))
+  const all = cols.flatMap((c) => c.rows)
+  const missing = [...gear, ...clothes].filter((x) => !hidden.has(x.id) && (x.status === 'missing' || x.status === 'unknown'))
+  const packed = all.filter((x) => trip.checklist[x.id]).length
+  const removed = [...gear, ...clothes, ...extras].filter((x) => hidden.has(x.id))
+  const [adding, setAdding] = useState('')
+
   const check = (id: string) => set({ checklist: { ...trip.checklist, [id]: !trip.checklist[id] } })
-  const packed = [...gear, ...clothes].filter((x) => trip.checklist[x.id]).length
+  const drop = (x: Row) => (x.custom
+    ? set({ packExtra: (trip.packExtra ?? []).filter((e) => e.id !== x.id) })
+    : set({ packHidden: [...(trip.packHidden ?? []), x.id] }))
+  const putBack = (id: string) => set({ packHidden: (trip.packHidden ?? []).filter((h) => h !== id) })
+  const add = () => {
+    const name = adding.trim()
+    if (!name) return
+    set({ packExtra: [...(trip.packExtra ?? []), { id: newId('pk'), name }] })
+    setAdding('')
+  }
 
   return (
     <section className="panel">
-      <div className="between"><h2>Packing</h2><span className="num small">{packed}/{gear.length + clothes.length} packed</span></div>
-      <p className="small muted">Based on the planned skiing and the season: {[...conds].map((c) => CONDITIONS[c].name.toLowerCase()).join(', ')}.</p>
+      <div className="between"><h2>Packing</h2><span className="num small">{packed}/{all.length} packed</span></div>
+      <p className="small muted">
+        {plan.fromForecast ? 'Forecast for your days' : `Typical for ${r?.name ?? 'the resort'} at this time of year`}
+        {plan.reasons.length ? `: ${plan.reasons.join(', ')}` : ''}. Clothes for {[...plan.conds].map((c) => CONDITIONS[c].name.toLowerCase()).join(', ')}.
+        {!plan.fromForecast && ' It updates with the forecast about two weeks before.'}
+      </p>
       {missing.length > 0 && (
         <div className="warn">
-          <b>Sort out before you go:</b> {missing.slice(0, 8).map((x) => ('slot' in x ? x.slot : x.name) + (x.status === 'unknown' ? ' (not checked)' : '')).join(', ')}
+          <b>Sort out before you go:</b> {missing.slice(0, 8).map((x) => x.name + (x.status === 'unknown' ? ' (not checked)' : '')).join(', ')}
           {missing.length > 8 && ` and ${missing.length - 8} more`}.
         </div>
       )}
-      <div className="grid2">
-        {[{ title: 'Gear', rows: gear.map((g) => ({ id: g.id, name: g.slot, model: g.model, status: g.status })) }, { title: 'Clothing', rows: clothes.map((c) => ({ id: c.id, name: c.name, model: c.model, status: c.status })) }].map((col) => (
+      <div className="pack-cols">
+        {cols.map((col) => (
           <div key={col.title} className="stack" style={{ gap: 0 }}>
             <h3>{col.title}</h3>
+            {col.rows.length === 0 && <p className="small muted" style={{ padding: '8px 0' }}>Nothing here.</p>}
             {col.rows.map((x) => (
-              <label key={x.id} className="item" style={{ gridTemplateColumns: 'auto minmax(0,1fr) auto', cursor: 'pointer' }}>
-                <input type="checkbox" style={{ width: 18, height: 18 }} checked={!!trip.checklist[x.id]} onChange={() => check(x.id)} />
-                <span><span className="name">{x.name}</span>{x.model && <span className="sub"> · {x.model}</span>}</span>
-                {x.status !== 'have' && <span className={`status st-${x.status}`}>{x.status === 'unknown' ? '?' : x.status === 'upgrade' ? 'Replace' : 'Missing'}</span>}
-              </label>
+              <div key={x.id} className="item pack-row">
+                <label className="pack-check">
+                  <input type="checkbox" style={{ width: 18, height: 18 }} checked={!!trip.checklist[x.id]} onChange={() => check(x.id)} />
+                  <span>
+                    <span className="name">{x.name}</span>{x.model && <span className="sub"> · {x.model}</span>}
+                    {x.why && <span className="sub" style={{ display: 'block' }}>{x.why}</span>}
+                  </span>
+                </label>
+                <span className="controls">
+                  {x.status && x.status !== 'have' && <span className={`status st-${x.status}`}>{x.status === 'unknown' ? '?' : x.status === 'upgrade' ? 'Replace' : 'Missing'}</span>}
+                  <button type="button" className="icon-x" aria-label={`Remove ${x.name} from this trip`} title="Not needed on this trip" onClick={() => drop(x)}>×</button>
+                </span>
+              </div>
             ))}
+            {col.title === 'For this trip' && (
+              <form className="row" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); add() }}>
+                <input id="pack-add" aria-label="Add an item for this trip" placeholder="Add an item, e.g. camera, slippers" value={adding} onChange={(e) => setAdding(e.target.value)} style={{ flex: '1 1 160px' }} />
+                <button type="submit" className="quiet">Add</button>
+              </form>
+            )}
           </div>
         ))}
       </div>
+      {removed.length > 0 && (
+        <p className="small muted">
+          Not packing for this trip: {removed.map((x, i) => (
+            <span key={x.id}>{i > 0 && ', '}{x.name} <button type="button" className="link" style={{ padding: 0 }} onClick={() => putBack(x.id)}>put back</button></span>
+          ))}
+        </p>
+      )}
     </section>
   )
 }
