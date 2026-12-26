@@ -14,17 +14,22 @@ export function packConditions(trip: Trip, r: Resort | undefined, fc: Forecast |
   if (trip.types.includes('touring')) conds.add('uphill')
   const days = fc?.days.filter((d) => d.date >= trip.start && d.date <= trip.end) ?? []
   if (days.length) {
-    const lo = Math.min(...days.map((d) => d.tMinTop))
-    const hi = Math.max(...days.map((d) => d.tMaxBase))
+    // Dress for the skiing hours: daytime highs, not the coldest night at the summit.
+    const dayLo = Math.min(...days.map((d) => d.tMaxTop))
+    const dayHi = Math.max(...days.map((d) => d.tMaxBase))
+    const nightLo = Math.min(...days.map((d) => d.tMinTop))
     const snow = days.reduce((a, d) => a + d.snowTop, 0)
     const wind = Math.max(...days.map((d) => d.gustTop))
     const rain = days.reduce((a, d) => a + d.rainBase, 0)
-    if (lo <= -12) conds.add('cold')
-    if (hi >= 4) conds.add('spring')
+    const windChill = days.some((d) => d.tMaxTop <= -6 && d.gustTop >= 50)
+    if (dayLo <= -10 || windChill) conds.add('cold')
+    if (dayHi >= 4) conds.add('spring')
     if (snow >= 10 || wind >= 60 || rain >= 3) conds.add('storm')
-    reasons.push(`${Math.round(lo)} to ${Math.round(hi)} °C`)
+    reasons.push(`${Math.round(dayLo)} to ${Math.round(dayHi)} °C during the day`)
+    if (nightLo <= dayLo - 4) reasons.push(`down to ${Math.round(nightLo)} °C at night`)
     if (snow >= 1) reasons.push(`${Math.round(snow)} cm new snow`)
     if (wind >= 60) reasons.push('strong wind')
+    else if (windChill) reasons.push('cold wind')
     if (rain >= 3) reasons.push('rain at the base')
     return { conds, reasons, fromForecast: true }
   }

@@ -439,6 +439,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
   const r = resortById(trip.resortId)
   const fc = useAsync(r && isFinite(r.lat) ? `fc:${r.id}` : null, () => forecast(r!))
   const plan = packConditions(trip, r, fc.data)
+  const inForecastRange = daysBetween(today(), trip.start) <= 14 && trip.end >= today()
   const hidden = new Set(trip.packHidden ?? [])
   const disciplines = new Set(trip.types.flatMap((t) => NEEDS[t]))
   type Row = { id: string; name: string; model?: string; status?: string; why?: string; custom?: boolean }
@@ -474,18 +475,21 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
 
   return (
     <section className="panel">
-      <div className="between"><h2>Packing</h2><span className="num small">{packed}/{all.length} packed</span></div>
+      <div className="between"><h2>Packing</h2>{!(inForecastRange && fc.loading) && <span className="num small">{packed}/{all.length} packed</span>}</div>
       <p className="small muted">
-        {plan.fromForecast ? 'Forecast for your days' : `Typical for ${r?.name ?? 'the resort'} at this time of year`}
-        {plan.reasons.length ? `: ${plan.reasons.join(', ')}` : ''}. Clothes for {[...plan.conds].map((c) => CONDITIONS[c].name.toLowerCase()).join(', ')}.
-        {!plan.fromForecast && ' It updates with the forecast about two weeks before.'}
+        {plan.fromForecast ? 'Forecast for your days' : inForecastRange && fc.loading ? 'Checking the forecast…' : inForecastRange && fc.error ? `The forecast didn’t load, so this is typical for ${r?.name ?? 'the resort'} at this time of year` : `Typical for ${r?.name ?? 'the resort'} at this time of year`}
+        {!(inForecastRange && fc.loading) && <>{plan.reasons.length ? `: ${plan.reasons.join(', ')}` : ''}. Clothes for {[...plan.conds].map((c) => CONDITIONS[c].name.toLowerCase()).join(', ')}.</>}
+        {!plan.fromForecast && !inForecastRange && ' It switches to the real forecast about two weeks before.'}
       </p>
-      {missing.length > 0 && (
+      {missing.length > 0 && !(inForecastRange && fc.loading) && (
         <div className="warn">
           <b>Sort out before you go:</b> {missing.slice(0, 8).map((x) => x.name + (x.status === 'unknown' ? ' (not checked)' : '')).join(', ')}
           {missing.length > 8 && ` and ${missing.length - 8} more`}.
         </div>
       )}
+      {inForecastRange && fc.loading ? (
+        <p className="small muted" role="status">Checking the forecast for {r?.name ?? 'the resort'}, then building your list…</p>
+      ) : (
       <div className="pack-cols">
         {cols.map((col) => (
           <div key={col.title} className="stack" style={{ gap: 0 }}>
@@ -515,6 +519,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
           </div>
         ))}
       </div>
+      )}
       {removed.length > 0 && (
         <p className="small muted">
           Not packing for this trip: {removed.map((x, i) => (
