@@ -466,6 +466,10 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
     ? set({ packExtra: (trip.packExtra ?? []).filter((e) => e.id !== x.id) })
     : set({ packHidden: [...(trip.packHidden ?? []), x.id] }))
   const putBack = (id: string) => set({ packHidden: (trip.packHidden ?? []).filter((h) => h !== id) })
+  // Undo: the trip as it was before this removal (set() works on the trip it was given).
+  const restore = (x: Row) => (x.custom
+    ? set({ packExtra: trip.packExtra ?? [] })
+    : set({ packHidden: trip.packHidden ?? [] }))
   const add = () => {
     const name = adding.trim()
     if (!name) return
@@ -496,7 +500,8 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
             <h3>{col.title}</h3>
             {col.rows.length === 0 && <p className="small muted" style={{ padding: '8px 0' }}>Nothing here.</p>}
             {col.rows.map((x) => (
-              <div key={x.id} className="item pack-row">
+              <Swipe key={x.id} label="Not this trip" onDelete={() => { drop(x); toast(`${x.name} removed from this trip`, () => restore(x)) }}>
+              <div className="item pack-row">
                 <label className="pack-check">
                   <input type="checkbox" style={{ width: 18, height: 18 }} checked={!!trip.checklist[x.id]} onChange={() => check(x.id)} />
                   <span>
@@ -506,9 +511,10 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
                 </label>
                 <span className="controls">
                   {x.status && x.status !== 'have' && <span className={`status st-${x.status}`}>{x.status === 'unknown' ? '?' : x.status === 'upgrade' ? 'Replace' : 'Missing'}</span>}
-                  <button type="button" className="icon-x" aria-label={`Remove ${x.name} from this trip`} title="Not needed on this trip" onClick={() => drop(x)}>×</button>
+                  <button type="button" className="icon-x pack-x" aria-label={`Remove ${x.name} from this trip`} title="Not needed on this trip" onClick={() => { drop(x); toast(`${x.name} removed from this trip`, () => restore(x)) }}>×</button>
                 </span>
               </div>
+              </Swipe>
             ))}
             {col.title === 'For this trip' && (
               <form className="row" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); add() }}>
