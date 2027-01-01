@@ -6,7 +6,9 @@ import { createPortal } from 'react-dom'
 import { LOG_PAGES, SubNav } from '../components/SubNav'
 import { Swipe } from '../components/Swipe'
 import { MediaStrip } from '../components/Media'
-import { JACKETS, MountainWorld, PIECES, Skier, SKIER_BOX, type Levels } from '../components/MountainWorld'
+import { MountainWorld, PIECES, type Levels } from '../components/MountainWorld'
+import { Skier, SKIER_BOX } from '../components/Skier'
+import { closet, COLOR_NAMES, COLORS, ITEMS, needText, SKINS, SLOTS, wear, type Closet, type Item, type Worn } from '../data/wardrobe'
 import { Seg, fmtDate, toast, today } from '../components/ui'
 import { LINES, type Line, type Step } from '../data/lines'
 import { resortById, RESORTS } from '../data/resorts'
@@ -15,7 +17,7 @@ import {
   standing, stepState, TITLES, TRAIL_IDS, TRAIL_TYPE, TRAILS, trickName, trickScore, type Measure, type Row,
 } from '../data/valley'
 import { live, newId, upsert, useStore } from '../lib/store'
-import type { Level, Profile, SkiDay, Spot, Trail, Trick, Valley as V, ValleyDone } from '../lib/types'
+import type { Level, Look, Profile, SkiDay, Slot, Spot, Trail, Trick, Valley as V, ValleyDone } from '../lib/types'
 import { RecordsSection } from './Records'
 
 type SetV = (x: Partial<V>) => void
@@ -73,7 +75,7 @@ function linesOf(t: Trail, rows: Row[]): Line[] {
 }
 
 /* ---------- The page ---------- */
-type Party = { title: string; id: string; xp: number; unlocked: string[]; ups: { trail: Trail; level: Level }[]; rank?: string }
+type Party = { title: string; id: string; xp: number; unlocked: string[]; ups: { trail: Trail; level: Level }[]; rank?: string; gear: Item[] }
 
 export default function Valley({ open }: { open: string | null }) {
   const profiles = useStore((s) => s.profile)
@@ -97,17 +99,21 @@ export default function Valley({ open }: { open: string | null }) {
   const commit: Commit = (x, title, id) => {
     const after = look({ ...v, ...x })
     setV(x)
+    const was = closet(now.levels, now.rows), is = closet(after.levels, after.rows)
     const had = new Set(now.rows.filter((r) => r.isDone).map((r) => r.id))
     setParty({
       title, id, xp: Math.max(0, after.xp - now.xp),
       unlocked: after.rows.filter((r) => r.implied && !had.has(r.id)).map((r) => r.title),
       ups: TRAIL_IDS.filter((t) => after.levels[t] > now.levels[t]).map((t) => ({ trail: t, level: after.levels[t] as Level })),
       rank: rankOf(after.sum) !== rankOf(now.sum) ? rankOf(after.sum) : undefined,
+      gear: ITEMS.filter((i) => is.has(i) && !was.has(i)),
     })
   }
   const trail = TRAIL_IDS.find((t) => t === open)
+  const box = closet(now.levels, now.rows.filter((r) => !v.hidden.includes(r.id)))
+  const worn = wear(v.look, box)
   const title = v.title && TRAIL_IDS.some((t) => TITLES[t].slice(0, now.levels[t]).includes(v.title!)) ? v.title : rankOf(now.sum)
-  const shared = { p, v, setV, commit, days, ...now }
+  const shared = { worn, p, v, setV, commit, days, ...now }
 
   return (
     <>
@@ -118,12 +124,12 @@ export default function Valley({ open }: { open: string | null }) {
             <div className="head world-head"><div><h1>Masteries</h1></div></div>
             <SubNav label="Log" items={LOG_PAGES} current="valley" />
             <section className="world-card">
-              <MountainWorld levels={now.levels} jacket={v.jacket} onSkier={() => setDress(true)} label={`Your mountain. ${TRAIL_IDS.map((t) => `${TRAILS[t].name} level ${now.levels[t]}`).join(', ')}`} />
+              <MountainWorld levels={now.levels} worn={worn} onSkier={() => setDress(true)} label={`Your mountain. ${TRAIL_IDS.map((t) => `${TRAILS[t].name} level ${now.levels[t]}`).join(', ')}`} />
               <button type="button" className="nameplate" onClick={() => setDress(true)}>
                 <b>{title}</b>
                 <span>{now.xp} XP · {now.sum}/25 levels</span>
                 <span className="nameplate-edit" aria-hidden="true">🎽</span>
-                <span className="sr">Change your title and jacket</span>
+                <span className="sr">Dress your skier</span>
               </button>
             </section>
             <Quests rows={now.rows} v={v} at={now.at} />
@@ -142,8 +148,8 @@ export default function Valley({ open }: { open: string | null }) {
             <details className="panel"><summary>Records</summary><RecordsSection p={p} /></details>
           </>
         )}
-      {dress && <Wardrobe v={v} setV={setV} levels={now.levels} sum={now.sum} title={title} onClose={() => setDress(false)} />}
-      {party && <Celebration x={party} levels={now.levels} jacket={v.jacket} v={v} setV={setV} onClose={() => setParty(null)} />}
+      {dress && <Wardrobe v={v} setV={setV} box={box} title={title} onClose={() => setDress(false)} />}
+      {party && <Celebration x={party} levels={now.levels} worn={worn} v={v} setV={setV} onClose={() => setParty(null)} />}
     </>
   )
 }
@@ -186,8 +192,8 @@ function Quests({ rows, v, at }: { rows: Row[]; v: V; at: Record<Trail, Standing
 let jumpTo: { line: string; key: string } | null = null
 
 /* ---------- One mastery ---------- */
-type PageProps = { p: Profile; v: V; setV: SetV; commit: Commit; rows: Row[]; days: SkiDay[]; at: Record<Trail, Standing>; levels: Levels; trail: Trail }
-function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: PageProps) {
+type PageProps = { worn: Worn; p: Profile; v: V; setV: SetV; commit: Commit; rows: Row[]; days: SkiDay[]; at: Record<Trail, Standing>; levels: Levels; trail: Trail }
+function MasteryPage({ p, v, setV, commit, rows, days, at, worn, trail }: PageProps) {
   const lines = linesOf(trail, rows)
   const [from] = useState(() => { const j = jumpTo; jumpTo = null; return j })
   const [lineId, setLine] = useState(from?.line ?? lines[0].id)
@@ -248,7 +254,7 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: Page
 
       {view === 'climb'
         ? line.ladder
-          ? <Climb key={line.id} line={line} nodes={nodes} onPick={setPicked} levels={levels} jacket={v.jacket} />
+          ? <Climb key={line.id} line={line} nodes={nodes} onPick={setPicked} worn={worn} />
           : <Badges line={line} nodes={nodes} onPick={setPicked} />
         : (
           <section className="panel">
@@ -265,7 +271,7 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: Page
 
 const SWAY = [0, 62, 88, 40, -40, -88, -62]
 /** A ladder as a winding trail: start at the bottom, summit at the top, your skier where you are. */
-function Climb({ line, nodes, onPick, levels, jacket }: { line: Line; nodes: Node[]; onPick: (k: string) => void; levels: Levels; jacket?: string }) {
+function Climb({ line, nodes, onPick, worn }: { line: Line; nodes: Node[]; onPick: (k: string) => void; worn: Worn }) {
   const here = nodes.reduce((n, x, i) => (x.done ? i : n), -1)
   const H = 112, top = 108, n = nodes.length, height = top + n * H + 66
   const at = (i: number) => ({ x: 180 + SWAY[(i + 1) % SWAY.length], y: top + (n - 1 - i) * H + 46 })
@@ -294,7 +300,7 @@ function Climb({ line, nodes, onPick, levels, jacket }: { line: Line; nodes: Nod
           </button>
         )
       })}
-      <svg className={`climb-skier ${you.x > 180 ? 'r' : 'l'}`} viewBox={SKIER_BOX} aria-hidden="true" style={{ left: `${(Math.min(328, Math.max(32, you.x + (here < 0 ? 0 : you.x > 180 ? 66 : -66))) / 360) * 100}%`, top: you.y + 26 }}><Skier levels={levels} jacket={jacket} /></svg>
+      <svg className={`climb-skier ${you.x > 180 ? 'r' : 'l'}`} viewBox={SKIER_BOX} aria-hidden="true" style={{ left: `${(Math.min(322, Math.max(38, you.x + (here < 0 ? 0 : you.x > 180 ? 70 : -70))) / 360) * 100}%`, top: you.y + 26 }}><Skier worn={worn} /></svg>
     </section>
   )
 }
@@ -389,7 +395,7 @@ function Memory({ id, v, setV }: { id: string; v: V; setV: SetV }) {
 }
 
 const CONFETTI = Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100, delay: (i % 7) * 0.09, color: ['#f2b705', '#e2483d', '#2a7fd4', '#3ecfb2', '#ef5da8'][i % 5], turn: (i * 53) % 360 }))
-function Celebration({ x, levels, jacket, v, setV, onClose }: { x: Party; levels: Levels; jacket?: string; v: V; setV: SetV; onClose: () => void }) {
+function Celebration({ x, levels, worn, v, setV, onClose }: { x: Party; levels: Levels; worn: Worn; v: V; setV: SetV; onClose: () => void }) {
   const [memory, setMemory] = useState(false)
   const up = x.ups[0]
   return (
@@ -398,11 +404,12 @@ function Celebration({ x, levels, jacket, v, setV, onClose }: { x: Party; levels
       {memory ? <><h2>Add a memory</h2><Memory id={x.id} v={v} setV={setV} /></> : (
         <div className="center party-in">
           {up
-            ? <><MountainWorld levels={levels} jacket={jacket} label="Your mountain" /><span className="party-tag" style={{ background: TRAILS[up.trail].color }}>{TRAILS[up.trail].name} level {up.level}</span><h2>{TITLES[up.trail][up.level - 1]}</h2><p>New on your mountain: <b>{PIECES[up.trail][up.level - 1].name}</b></p></>
-            : <><svg className="party-skier" viewBox={SKIER_BOX} aria-hidden="true"><Skier levels={levels} jacket={jacket} /></svg><h2>{x.title}!</h2></>}
+            ? <><MountainWorld levels={levels} worn={worn} label="Your mountain" /><span className="party-tag" style={{ background: TRAILS[up.trail].color }}>{TRAILS[up.trail].name} level {up.level}</span><h2>{TITLES[up.trail][up.level - 1]}</h2><p>New on your mountain: <b>{PIECES[up.trail][up.level - 1].name}</b></p></>
+            : <><svg className="party-skier" viewBox={SKIER_BOX} aria-hidden="true"><Skier worn={worn} /></svg><h2>{x.title}!</h2></>}
           {x.ups.slice(1).map((u) => <p key={u.trail}>Also: <b>{TITLES[u.trail][u.level - 1]}</b>, {TRAILS[u.trail].name.toLowerCase()} level {u.level}</p>)}
           {x.xp > 0 && <span className="xp huge">+{x.xp} XP</span>}
           {x.unlocked.length > 0 && <div><p><b>Unlocked on the way</b></p><div className="unlocked">{x.unlocked.map((u, i) => <span key={u} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>★ {u}</span>)}</div></div>}
+          {x.gear.length > 0 && <div className="new-gear"><p><b>New for your skier</b></p><div className="gear-row">{x.gear.map((g) => <GearTile key={`${g.slot}-${g.id}`} g={g} worn={worn} on={isWorn(g, worn)} onClick={() => setV({ look: putOn(v.look, worn, g) })} />)}</div><span className="small muted">Tap to wear</span></div>}
           {x.rank && <p>You're now a <b>{x.rank}</b></p>}
         </div>
       )}
@@ -412,17 +419,65 @@ function Celebration({ x, levels, jacket, v, setV, onClose }: { x: Party; levels
   )
 }
 
-function Wardrobe({ v, setV, levels, sum, title, onClose }: { v: V; setV: SetV; levels: Levels; sum: number; title: string; onClose: () => void }) {
-  const titles = [rankOf(sum), ...TRAIL_IDS.flatMap((t) => TITLES[t].slice(0, levels[t]).reverse())]
+/* ---------- The wardrobe ---------- */
+const isWorn = (g: Item, w: Worn) => (g.slot === 'extras' ? w.extras.includes(g.id) : w[g.slot] === g.id)
+/** Puts an item on, or takes a piece of gear off again. */
+function putOn(look: Look | undefined, w: Worn, g: Item): Look {
+  if (g.slot !== 'extras') return { ...look, [g.slot]: g.id }
+  return { ...look, extras: w.extras.includes(g.id) ? w.extras.filter((x) => x !== g.id) : [...w.extras, g.id] }
+}
+/** Which part of the skier a tile zooms in on. */
+const ZOOM: Partial<Record<Slot, string>> = {
+  head: '-24 -174 48 52', eyes: '-18 -154 36 39', face: '-18 -146 36 39', hair: '-24 -162 48 62', jacket: '-46 -130 88 78', print: '-46 -130 88 78', pants: '-40 -82 80 88', skis: '-60 -176 44 182', extras: '-44 -162 88 130', friend: '-10 -144 78 152',
+}
+function GearTile({ g, worn, on, locked, onClick }: { g: Item; worn: Worn; on: boolean; locked?: string; onClick: () => void }) {
+  const show: Worn = g.slot === 'extras' ? { ...worn, extras: [g.id], runs: Math.max(3, worn.runs), number: worn.number || 1, aura: 'none', friend: 'none' } : { ...worn, aura: 'none', friend: 'none', ...(g.slot === 'face' ? { head: worn.head === 'fullface' ? 'helmet' : worn.head } : {}), ...(g.slot === 'jacket' || g.slot === 'print' ? { extras: [] } : {}), [g.slot]: g.id }
   return (
-    <Sheet onClose={onClose} label="Your skier">
-      <div className="center"><svg className="party-skier" viewBox={SKIER_BOX} aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg><h2>{title}</h2></div>
-      <span className="label">Jacket</span>
-      <div className="jackets">{JACKETS.map((j) => <button key={j.id} type="button" disabled={sum < j.from} aria-pressed={(v.jacket ?? 'red') === j.id} aria-label={sum < j.from ? `${j.name}, unlocks at ${j.from} levels` : j.name} onClick={() => setV({ jacket: j.id })} style={{ background: j.color }}>{sum < j.from ? <span>🔒 {j.from}</span> : ''}</button>)}</div>
-      <span className="label">Your titles</span>
-      <div className="pick wrap">{titles.map((x, i) => <button key={x} type="button" aria-pressed={title === x} onClick={() => setV({ title: i ? x : undefined })}>{x}</button>)}</div>
-      <p className="small muted">Each mastery gives your skier new gear: goggles, a race bib, a backpack, a helmet, a rope and a tool pouch.</p>
-      <button type="button" className="big-btn" onClick={onClose}>Done</button>
+    <button type="button" className={`gear${locked ? ' locked' : ''}`} aria-pressed={on} aria-label={locked ? `${g.name}, locked: ${locked}` : g.name} onClick={onClick}>
+      <svg viewBox={ZOOM[g.slot] ?? SKIER_BOX} aria-hidden="true"><Skier worn={show} /></svg>
+      <b>{g.name}</b>
+      {locked && <span>🔒 {locked}</span>}
+    </button>
+  )
+}
+
+function Wardrobe({ v, setV, box, title, onClose }: { v: V; setV: SetV; box: Closet; title: string; onClose: () => void }) {
+  const [tab, setTab] = useState<Slot | 'title'>('head')
+  const worn = wear(v.look, box)
+  const slot = SLOTS.find((s) => s.id === tab)
+  const items = ITEMS.filter((i) => i.slot === tab)
+  const open = ITEMS.filter(box.has).length
+  const titles = [rankOf(box.sum), ...TRAIL_IDS.flatMap((t) => TITLES[t].slice(0, box.levels[t]).reverse())]
+  const any = <T,>(x: T[]) => x[Math.floor(Math.random() * x.length)]
+  const shuffle = () => {
+    const look: Look = { skin: v.look?.skin, hair: v.look?.hair, colors: {}, extras: ITEMS.filter((i) => i.slot === 'extras' && box.has(i) && Math.random() < 0.4).map((i) => i.id) }
+    for (const s of SLOTS) if (!s.many && s.id !== 'hair') look[s.id as 'head'] = any(ITEMS.filter((i) => i.slot === s.id && box.has(i))).id
+    for (const c of Object.keys(COLOR_NAMES)) look.colors![c] = any(COLORS.filter((x) => box.color(x.id))).id
+    setV({ look })
+  }
+  return (
+    <Sheet onClose={onClose} label="Your skier" className="wardrobe">
+      <div className="stage">
+        <svg viewBox={SKIER_BOX} role="img" aria-label="Your skier"><Skier worn={worn} /></svg>
+        <div><h2>{title}</h2><span>{open}/{ITEMS.length} pieces unlocked</span><div className="row"><button type="button" onClick={shuffle}>🎲 Surprise me</button><button type="button" onClick={() => setV({ look: undefined })}>Reset</button></div></div>
+      </div>
+      <div className="pick" role="group" aria-label="What to change">
+        {SLOTS.map((s) => <button key={s.id} type="button" aria-pressed={tab === s.id} onClick={() => setTab(s.id)}>{s.name}</button>)}
+        <button type="button" aria-pressed={tab === 'title'} onClick={() => setTab('title')}>Title</button>
+      </div>
+      <div className="closet">
+        {tab === 'title' ? (
+          <div className="pick wrap">{titles.map((x, i) => <button key={x} type="button" aria-pressed={title === x} onClick={() => setV({ title: i ? x : undefined })}>{x}</button>)}</div>
+        ) : (
+          <>
+            {slot?.color && <div><span className="label">{COLOR_NAMES[slot.color]}</span>
+              <div className="swatches">{COLORS.map((c) => { const ok = box.color(c.id); return <button key={c.id} type="button" disabled={!ok} aria-pressed={worn.colors[slot.color!] === c.id} aria-label={ok ? c.name : `${c.name}, unlocks at ${c.sum} levels`} onClick={() => setV({ look: { ...v.look, colors: { ...v.look?.colors, [slot.color!]: c.id } } })} style={{ background: c.hex }}>{ok ? '' : <span>{c.sum}</span>}</button> })}</div></div>}
+            {(tab === 'hair' || tab === 'face') && <div><span className="label">Skin</span><div className="swatches">{SKINS.map((c, i) => <button key={c} type="button" aria-pressed={worn.skin === c} aria-label={`Skin tone ${i + 1}`} onClick={() => setV({ look: { ...v.look, skin: c } })} style={{ background: c }} />)}</div></div>}
+            <div className="gear-grid">{items.map((g) => { const ok = box.has(g); return <GearTile key={g.id} g={g} worn={worn} on={ok && isWorn(g, worn)} locked={ok ? undefined : needText(g.need!)} onClick={() => (ok ? setV({ look: putOn(v.look, worn, g) }) : toast(`Unlocks with: ${needText(g.need!)}`))} /> })}</div>
+          </>
+        )}
+      </div>
+      <button type="button" className="big-btn" onClick={onClose}>Looking good</button>
     </Sheet>
   )
 }

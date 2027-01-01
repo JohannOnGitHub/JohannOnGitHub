@@ -1,15 +1,12 @@
 // Your mountain and your skier (drawn here, no images). Each mastery level adds a piece to the
-// mountain; the next piece shows faintly. The skier picks up gear as the levels rise. The style is a
+// mountain; the next piece shows faintly. The skier is in Skier.tsx. The style is a
 // flat poster: light from the left, one shade per surface, no outlines.
 import type { ReactNode } from 'react'
 import type { Trail } from '../lib/types'
+import type { Worn } from '../data/wardrobe'
+import { Skier } from './Skier'
 
 export type Levels = Record<Trail, number>
-export const JACKETS: { id: string; color: string; from: number; name: string }[] = [
-  { id: 'red', color: '#c93a34', from: 0, name: 'Red' }, { id: 'blue', color: '#2767ad', from: 0, name: 'Blue' }, { id: 'green', color: '#2f7d55', from: 0, name: 'Green' },
-  { id: 'orange', color: '#e07b2c', from: 4, name: 'Orange' }, { id: 'purple', color: '#6f4aa8', from: 7, name: 'Purple' }, { id: 'pink', color: '#cf4f86', from: 10, name: 'Pink' },
-  { id: 'mint', color: '#4fae9f', from: 14, name: 'Mint' }, { id: 'black', color: '#2a333d', from: 18, name: 'Black' }, { id: 'gold', color: '#d9a02c', from: 25, name: 'Gold' },
-]
 const INK = '#1b2a3a', WOOD = '#6b4a33', GOLD = '#e9b23a'
 const tree = (x: number, y: number, s = 1) => (
   <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
@@ -58,63 +55,6 @@ export const PIECES: Record<Trail, { name: string; art: ReactNode }[]> = {
   ],
 }
 
-export const SKIER_BOX = '-52 -174 104 180'
-/** The skier, standing with the skis in hand. Gear appears with the levels. */
-export function Skier({ levels, jacket }: { levels: Levels; jacket?: string }) {
-  const sum = Object.values(levels).reduce((a, b) => a + b, 0)
-  const c = JACKETS.find((j) => j.id === jacket && sum >= j.from)?.color ?? JACKETS[0].color
-  const gold = sum >= 25, helmet = levels.freestyle >= 1 || sum >= 4
-  const shade = { fill: '#0a1624', opacity: 0.2 }, lid = gold ? GOLD : levels.freestyle >= 3 ? '#e9edf1' : '#27323e'
-  return (
-    <g>
-      <ellipse cx="2" cy="1" rx="42" ry="4.5" fill="#0e2742" opacity="0.22" />
-      {/* skis, held upright */}
-      <path d="M-38 0 V-150 Q-38 -163 -31 -169 Q-30 -160 -30 -150 V0 Z" fill={sum >= 20 ? '#a87718' : '#17212c'} />
-      <path d="M-44 0 V-150 Q-44 -163 -37 -168 Q-35.500 -160 -35.500 -150 V0 Z" fill={sum >= 20 ? GOLD : '#d9e2ea'} />
-      <path d="M-44 -128 L-35.500 -138 V-120 L-44 -110 Z M-44 -50 L-35.500 -60 V-30 L-44 -20 Z" fill={c} />
-      <path d="M-45 -74 h11 v14 h-11 z" fill="#17212c" />
-      {/* pack and ice axe behind */}
-      {levels.touring >= 3 && <path d="M17 -88 L27 -140 L30 -139.500 L20 -87 Z M19 -139 Q28 -148 40 -138 Q30 -141 28 -136 Z" fill="#8f9dab" />}
-      {levels.freeride >= 1 && <path d="M-19 -122 Q0 -130 19 -122 L25 -80 H-25 Z" fill="#2c3a33" />}
-      {/* boots and trousers */}
-      <path d="M-20 -15 H-5 L-4 -1 Q-4 0 -6 0 H-24 Q-26 0 -25 -3 L-20 -8 Z M5 -15 H20 L20 -8 L26 -3 Q27 0 24 0 H6 Q4 0 4 -1 Z" fill="#202b37" />
-      <path d="M-20 -10 H-5 M5 -10 H20" stroke="#8f9dab" strokeWidth="1.6" />
-      <path d="M-18 -76 H18 Q23 -44 23 -12 Q13 -8 4 -12 L1 -52 L-3 -12 Q-13 -8 -22 -12 Q-22 -44 -18 -76 Z" fill="#43505e" />
-      <path d="M6 -76 H18 Q23 -44 23 -12 Q18 -10 13 -10 Q16 -44 6 -76 Z M-9 -50 L-3 -46 L-3 -12 Q-6 -10 -9 -10 Z M-20 -42 L-12 -38 L-21 -35 Z M8 -40 L18 -36 L9 -33 Z" {...shade} />
-      {/* right arm and poles */}
-      <path d="M28 -74 L37 0 M31 -74 L42 -1" stroke="#8f9dab" strokeWidth="1.5" /><path d="M33 -7 h8 M38 -8 h8" stroke="#17212c" strokeWidth="2" />
-      <path d="M13 -119 Q24 -117 28 -104 Q34 -90 34 -76 L23 -74 Q21 -88 16 -98 Z" fill={c} /><path d="M19 -116 Q26 -113 28 -104 Q34 -90 34 -76 L29 -75 Q28 -94 19 -116 Z" {...shade} />
-      <path d="M23 -76 L35 -78 Q37 -68 31 -65 Q24 -65 23 -76 Z" fill="#17212c" />
-      {/* jacket */}
-      <path d="M-12 -126 Q0 -116 12 -126 L16 -118 Q0 -106 -16 -118 Z" fill="#0a1624" />
-      <path d="M-11 -121 Q0 -112 11 -121 L20 -116 Q25 -92 22 -66 Q0 -60 -22 -66 Q-25 -92 -20 -116 Z" fill={c} />
-      <path d="M-11 -121 Q0 -112 11 -121 L20 -116 Q22 -107 22.500 -99 Q0 -91 -22.500 -99 Q-22 -107 -20 -116 Z" {...shade} opacity="0.14" />
-      <path d="M8 -119 L20 -116 Q25 -92 22 -66 Q16 -64 10 -63.500 Q16 -92 8 -119 Z" {...shade} />
-      <path d="M0 -115 V-62" stroke="#0a1624" strokeWidth="1.3" opacity="0.5" /><path d="M-17 -78 L-8 -82 M8 -82 L17 -78" stroke="#0a1624" strokeWidth="1.6" strokeLinecap="round" opacity="0.45" />
-      {levels.piste >= 1 && <g><path d="M-15 -113 L-12 -109 H12 L15 -113 L17 -84 Q0 -80 -17 -84 Z" fill="#f4f7fa" /><path d="M8 -109 H12 L15 -113 L17 -84 Q14 -83 10 -82.500 Z" {...shade} opacity="0.12" /><path d="M-16.600 -89 Q0 -85 16.600 -89 L17 -84 Q0 -80 -17 -84 Z" fill="#c93a34" /><text x="0" y="-92.500" textAnchor="middle" fontSize="15" fontWeight="800" fill={INK}>{levels.piste}</text></g>}
-      {levels.freeride >= 1 && <g><path d="M-16 -118 Q-20 -98 -18 -80 M16 -118 Q20 -98 18 -80" stroke="#2c3a33" strokeWidth="4.5" fill="none" /><path d="M-17 -111 H17" stroke="#2c3a33" strokeWidth="1.8" />{levels.freeride >= 3 && <path d="M-22 -104 h6 v8 h-6 z" fill="#e5392f" />}</g>}
-      {levels.touring >= 1 && <g fill="none"><path d="M-17 -70 C-27 -62 -26 -42 -18 -40 C-10 -42 -9 -62 -17 -70 Z M-15 -69 C-22 -60 -21 -44 -16 -42 C-9 -45 -7 -60 -15 -69 Z" stroke="#2f8a5a" strokeWidth="3.4" /><path d="M-22 -58 H-9" stroke="#bfe3cd" strokeWidth="3.6" /></g>}
-      {levels.care >= 1 && <g><path d="M-22 -70 Q0 -64 22 -70" stroke="#5d412d" strokeWidth="3.6" fill="none" /><path d="M7 -69 h11 l-1 12 h-9 z" fill="#8c6546" /><path d="M10 -69 v-7 M14 -69 v-5" stroke="#d9e2ea" strokeWidth="1.8" /></g>}
-      {/* left arm, around the skis */}
-      <path d="M-13 -119 Q-25 -117 -31 -104 Q-36 -96 -43 -91 L-37 -80 Q-27 -85 -18 -97 Z" fill={c} /><path d="M-18 -97 Q-27 -85 -37 -80 L-39 -83.500 Q-27 -90 -19 -106 Z" {...shade} />
-      <path d="M-46 -92 Q-38 -98 -33 -90 L-32 -82 Q-38 -77 -45 -81 Z" fill="#17212c" />
-      {/* head */}
-      <path d="M-7 -130 H7 V-117 Q0 -113 -7 -117 Z" fill="#b97f5c" />
-      <path d="M-9.500 -142 Q-9.500 -126 -4 -122.500 Q0 -120.500 4 -122.500 Q9.500 -126 9.500 -142 Z" fill="#dba380" />
-      <path d="M3 -142 H9.500 Q9.500 -126 4 -122.500 Q2 -121.500 0 -121.500 Q4 -130 3 -142 Z" {...shade} opacity="0.13" />
-      {sum >= 2
-        ? <path d="M-10 -133 Q0 -129 10 -133 Q11 -121 13 -117 Q0 -109 -13 -117 Q-11 -121 -10 -133 Z" fill="#2b3948" />
-        : <path d="M-3 -126.500 Q0 -125.500 3.500 -126.800" stroke="#8a513a" strokeWidth="1.2" fill="none" strokeLinecap="round" />}
-      {helmet
-        ? <g><path d="M-12 -138 Q-13 -157 0 -157 Q13 -157 12 -138 L11 -128 H8 V-139 H-8 V-128 H-11 Z" fill={lid} /><path d="M3 -156.800 Q13 -156 12 -138 L11 -128 H8 V-139 H6 Q7 -150 3 -156.800 Z" {...shade} /><path d="M-5 -152 Q-3 -154 0 -154 M-7 -148 Q-4 -150.500 0 -150.500" stroke="#0a1624" strokeWidth="1.4" opacity="0.4" fill="none" strokeLinecap="round" /></g>
-        : <g><path d="M-10.500 -141 Q-11.500 -156 0 -156 Q11.500 -156 10.500 -141 Z" fill="#2f4a66" /><path d="M-11 -146 Q0 -149 11 -146 V-139.500 Q0 -142.500 -11 -139.500 Z" fill="#3d6083" /><path d="M4 -155.500 Q11.500 -154 10.500 -141 L6 -141.800 Q7 -150 4 -155.500 Z" {...shade} /></g>}
-      {sum >= 2
-        ? <g><path d="M-12 -138.500 H12 V-134.500 H-12 Z" fill="#17212c" /><path d="M-9.500 -141.500 Q0 -144 9.500 -141.500 Q11.500 -137 8.500 -131.500 Q4.500 -129.500 1.500 -132.500 Q0 -133.500 -1.500 -132.500 Q-4.500 -129.500 -8.500 -131.500 Q-11.500 -137 -9.500 -141.500 Z" fill={gold ? GOLD : '#e8743b'} stroke="#17212c" strokeWidth="1.6" /><path d="M-7 -139.500 L-2 -140.500 L-6 -133 L-8 -134 Z" fill="#fff" opacity="0.5" /></g>
-        : <g fill="#17212c"><path d="M-9 -137.500 H9 V-136 H-9 Z" /><path d="M-8 -137.500 H-1.200 Q-1 -132.500 -4.500 -132.300 Q-8 -132.500 -8 -137.500 Z M1.200 -137.500 H8 Q8 -132.500 4.500 -132.300 Q1 -132.500 1.200 -137.500 Z" /></g>}
-    </g>
-  )
-}
-
 /** A peak with a sunlit and a shaded face, and snow down to the ridge lines. */
 const Peak = ({ x, y, w, l, r, base }: { x: number; y: number; w: number; l: number; r: number; base: number }) => (
   <g>
@@ -125,7 +65,7 @@ const Peak = ({ x, y, w, l, r, base }: { x: number; y: number; w: number; l: num
   </g>
 )
 
-export function MountainWorld({ levels, jacket, onSkier, label }: { levels: Levels; jacket?: string; onSkier?: () => void; label: string }) {
+export function MountainWorld({ levels, worn, onSkier, label }: { levels: Levels; worn: Worn; onSkier?: () => void; label: string }) {
   const trails = ['touring', 'freeride', 'piste', 'care', 'freestyle'] as Trail[]
   return (
     <svg className="world" viewBox="0 0 400 310" role="img" aria-label={label}>
@@ -149,7 +89,7 @@ export function MountainWorld({ levels, jacket, onSkier, label }: { levels: Leve
           {levels[t] < 5 && <g opacity="0.24">{PIECES[t][levels[t]].art}</g>}
         </g>
       ))}
-      <g transform="translate(180 302) scale(0.72)" onClick={onSkier} style={{ cursor: onSkier ? 'pointer' : undefined }}><rect x="-52" y="-172" width="104" height="178" fill="transparent" /><Skier levels={levels} jacket={jacket} /></g>
+      <g transform="translate(180 302) scale(0.72)" onClick={onSkier} style={{ cursor: onSkier ? 'pointer' : undefined }}><rect x="-50" y="-172" width="94" height="178" fill="transparent" /><Skier worn={worn} /></g>
     </svg>
   )
 }

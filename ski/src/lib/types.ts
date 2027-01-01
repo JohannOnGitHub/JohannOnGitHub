@@ -142,6 +142,9 @@ export type ValleyDone = {
 export type Spot = 'flat' | 'small' | 'medium' | 'large' | 'xl' | 'nsmall' | 'nmedium' | 'nlarge'
 /** A trick you landed: the move, its variations and where. */
 export type Trick = { move: string; grab?: string; switch?: boolean; off?: boolean; spot?: Spot }
+/** Parts of your skier you can change (items in data/wardrobe.ts). */
+export type Slot = 'head' | 'eyes' | 'face' | 'hair' | 'jacket' | 'print' | 'pants' | 'skis' | 'extras' | 'friend' | 'aura'
+export type Look = Partial<Record<Exclude<Slot, 'extras'>, string>> & { extras?: string[]; skin?: string; colors?: Record<string, string> }
 export type Valley = {
   done: Record<string, ValleyDone>
   custom: { id: string; trail: Trail; title: string; how: string; level?: Level }[]
@@ -149,5 +152,5 @@ export type Valley = {
   hidden: string[]
   tricks?: (Trick & ValleyDone & { id: string })[]
   title?: string // the title you wear
-  jacket?: string // your skier's jacket colour
+  look?: Look // what your skier wears
 }
