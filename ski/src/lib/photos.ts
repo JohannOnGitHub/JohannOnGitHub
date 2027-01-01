@@ -54,36 +54,62 @@ export async function addPhoto(file: File): Promise<Photo> {
 }
 
 const BUCKET = 'ski-photos'
+const VIDEO_BUCKET = 'ski-videos'
+export const VIDEO_MAX_MB = 50
+
+/** Upload a video clip to the user's private video folder (website only; max 50 MB on the free plan). */
+export async function addVideo(file: File): Promise<Photo> {
+  if (!supabase || ARTIFACT) throw new Error('Videos can be uploaded on the website when you are signed in. You can add a link to the video instead.')
+  if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error(`That video is ${Math.round(file.size / 1048576)} MB; the limit is ${VIDEO_MAX_MB} MB. Trim it on your phone, or add a link to it instead (YouTube, Instagram…).`)
+  const { data } = await supabase.auth.getSession()
+  const uid = data.session?.user.id
+  if (!uid) throw new Error('Sign in again to add videos')
+  const ext = file.type === 'video/quicktime' ? 'mov' : file.type === 'video/webm' ? 'webm' : 'mp4'
+  const id = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+  const path = `${uid}/${id}.${ext}`
+  const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(path, file, { contentType: file.type || 'video/mp4', upsert: false })
+  if (error) throw new Error(/exceeded|too large|size/i.test(error.message) ? `The video is too big (limit ${VIDEO_MAX_MB} MB).` : 'The video could not be uploaded. Check your connection and try again.')
+  return { id, url: `sbv:${path}` }
+}
 
 /** Only show image sources we created ourselves. */
 export const safeSrc = (u: string) => (u.startsWith('/_blob/') || u.startsWith('data:image/') || u.startsWith('https://') ? u : '')
 
 const signed = new Map<string, Promise<string>>()
-function signedUrl(path: string) {
-  let p = signed.get(path)
+function signedUrl(path: string, bucket = BUCKET) {
+  const key = `${bucket}/${path}`
+  let p = signed.get(key)
   if (!p) {
     p = supabase
-      ? supabase.storage.from(BUCKET).createSignedUrl(path, 6 * 3600).then(({ data }) => data?.signedUrl ?? '')
+      ? supabase.storage.from(bucket).createSignedUrl(path, 6 * 3600).then(({ data }) => data?.signedUrl ?? '')
       : Promise.resolve('')
-    signed.set(path, p)
-    setTimeout(() => signed.delete(path), 5 * 3600 * 1000)
+    signed.set(key, p)
+    setTimeout(() => signed.delete(key), 5 * 3600 * 1000)
   }
   return p
 }
 
 /** The address to show a photo from: storage photos get a signed link first. */
 export function usePhotoSrc(u: string) {
-  const [src, setSrc] = useState(() => (u.startsWith('sb:') ? '' : safeSrc(u)))
+  const stored = u.startsWith('sb:') || u.startsWith('sbv:')
+  const [src, setSrc] = useState(() => (stored ? '' : safeSrc(u)))
   useEffect(() => {
-    if (!u.startsWith('sb:')) {
+    if (!stored) {
       setSrc(safeSrc(u))
       return
     }
     let alive = true
-    void signedUrl(u.slice(3)).then((x) => alive && setSrc(x))
+    void (u.startsWith('sbv:') ? signedUrl(u.slice(4), VIDEO_BUCKET) : signedUrl(u.slice(3))).then((x) => alive && setSrc(x))
     return () => {
       alive = false
     }
   }, [u])
   return src
+}
+
+/** Delete an uploaded photo or video from storage (links and local photos need nothing). */
+export async function removeStored(url: string) {
+  if (!supabase) return
+  if (url.startsWith('sbv:')) await supabase.storage.from(VIDEO_BUCKET).remove([url.slice(4)])
+  else if (url.startsWith('sb:')) await supabase.storage.from(BUCKET).remove([url.slice(3)])
 }

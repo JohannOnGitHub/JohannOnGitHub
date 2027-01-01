@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { LOG_PAGES, SubNav } from '../components/SubNav'
 import { Swipe } from '../components/Swipe'
+import { MediaStrip } from '../components/Media'
 import { fmtDate, toast } from '../components/ui'
 import { RESORTS } from '../data/resorts'
 import { ACHIEVEMENTS, EMPTY_VALLEY, logStats, TRAILS, type Ach, type LogStats } from '../data/valley'
@@ -201,14 +202,18 @@ function AchRow({ r, v, setV, onRemove }: { r: Row; v: V; setV: (x: Partial<V>) 
         </div>
       </div>
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>
+      {!open && (d?.media?.length ?? 0) > 0 && <div className="ach-media" style={{ gridColumn: '2 / -1' }}><MediaStrip media={d!.media!} /></div>}
       {open && (
         <div className="stack" style={{ gridColumn: '1 / -1' }}>
           {(d || r.autoDone) && (
             <div className="fields">
-              <div className="field"><label className="label" htmlFor={`vd-${r.id}`}>When</label><input id={`vd-${r.id}`} type="date" value={d?.date ?? ''} onChange={(e) => setDone({ date: e.target.value, place: d?.place ?? '', note: d?.note ?? '' })} /></div>
-              <div className="field"><label className="label" htmlFor={`vp-${r.id}`}>Where</label><input id={`vp-${r.id}`} list="valley-resorts" value={d?.place ?? ''} onChange={(e) => setDone({ date: d?.date ?? today(), place: e.target.value, note: d?.note ?? '' })} /></div>
-              <div className="field"><label className="label" htmlFor={`vn-${r.id}`}>Note</label><input id={`vn-${r.id}`} value={d?.note ?? ''} placeholder="How it went" onChange={(e) => setDone({ date: d?.date ?? today(), place: d?.place ?? '', note: e.target.value })} /></div>
+              <div className="field"><label className="label" htmlFor={`vd-${r.id}`}>When</label><input id={`vd-${r.id}`} type="date" value={d?.date ?? ''} onChange={(e) => setDone({ ...d, date: e.target.value, place: d?.place ?? '', note: d?.note ?? '' })} /></div>
+              <div className="field"><label className="label" htmlFor={`vp-${r.id}`}>Where</label><input id={`vp-${r.id}`} list="valley-resorts" value={d?.place ?? ''} onChange={(e) => setDone({ ...d, date: d?.date ?? today(), place: e.target.value, note: d?.note ?? '' })} /></div>
+              <div className="field"><label className="label" htmlFor={`vn-${r.id}`}>Note</label><input id={`vn-${r.id}`} value={d?.note ?? ''} placeholder="How it went" onChange={(e) => setDone({ ...d, date: d?.date ?? today(), place: d?.place ?? '', note: e.target.value })} /></div>
             </div>
+          )}
+          {(d || r.autoDone) && (
+            <MediaStrip media={d?.media ?? []} onChange={(media) => setDone({ date: d?.date ?? today(), place: d?.place ?? '', note: d?.note ?? '', media })} label="Photos and videos of it" />
           )}
           <div className="fields">
             <div className="field"><label className="label" htmlFor={`vt-${r.id}`}>Achievement</label><input id={`vt-${r.id}`} value={r.title} onChange={(e) => setText({ title: e.target.value })} /></div>
