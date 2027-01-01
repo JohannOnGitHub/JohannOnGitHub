@@ -13,7 +13,7 @@ import { currentSeason, seasonOf } from './Log'
 import { UpcomingDays } from './Profile'
 import { visited } from '../lib/visited'
 import { careDue } from '../lib/careLog'
-import { ACHIEVEMENTS, EMPTY_VALLEY, logStats, type Ach } from '../data/valley'
+import { EMPTY_VALLEY, logStats, onTrail, rowsFor, standing, TRAIL_IDS } from '../data/valley'
 
 export default function Home({ go }: { go: (h: string) => void }) {
   const s = useStore((x) => x)
@@ -37,15 +37,13 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const been = useMemo(() => visited(days, live(s.trips)), [days, s.trips])
   const careDueN = useMemo(() => careDue(gear, days).filter((x) => x.due).length, [gear, days])
   const valley = { ...EMPTY_VALLEY, ...p?.valley }
-  const stats = logStats(days, p)
-  const ach: Ach[] = [...ACHIEVEMENTS, ...valley.custom].filter((a) => !valley.hidden.includes(a.id))
-  const valleyDone = ach.filter((a) => valley.done[a.id] || a.auto?.(stats).done).length
-  const valleyTotal = ach.length
+  const mastery = rowsFor(valley, logStats(days, p, gear)).filter((r) => !valley.hidden.includes(r.id))
+  const levels = TRAIL_IDS.reduce((n, t) => n + standing(onTrail(mastery, t)).level, 0)
 
   const tiles: { id: string; title: string; stat: string; sub: string }[] = [
     { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up' },
     { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}` },
-    { id: 'valley', title: 'Valley', stat: `${valleyDone}/${valleyTotal}`, sub: 'achievements' },
+    { id: 'valley', title: 'Masteries', stat: `${levels}/${TRAIL_IDS.length * 5}`, sub: 'levels reached' },
     { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}` },
     { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready' },
     { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready' },
