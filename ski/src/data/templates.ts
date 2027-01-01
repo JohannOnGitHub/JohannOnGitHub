@@ -1,8 +1,8 @@
 // Starting checklists for gear and clothing. Statuses that are already known
 // from your profile are filled in; everything else starts as "not checked".
-import type { ClothingItem, CondId, Discipline, GearItem, Profile, Status } from '../lib/types'
+import type { ClothingItem, CondId, GearItem, GearList, Profile, Status } from '../lib/types'
 
-type G = [Discipline | 'shared', string, boolean, Status?, string?, string?]
+type G = [GearList, string, boolean, Status?, string?, string?]
 // [discipline, slot, essential, status, model, note]
 const GEAR: G[] = [
   // All mountain / freeride
@@ -41,11 +41,23 @@ const GEAR: G[] = [
   ['shared', 'Helmet', true, 'unknown'],
   ['shared', 'Goggles', true, 'unknown'],
   ['shared', 'Low-light goggle lens', false, 'unknown'],
-  ['shared', 'Storage wax', false],
-  ['shared', 'Scraper, brush and waxing iron', false, 'unknown'],
-  ['shared', 'Edge tuner', false, 'unknown'],
   ['shared', 'Ski bag (for flights)', false, 'unknown'],
   ['shared', 'Boot bag', false, 'unknown'],
+  // Tools and wax, shown on the Care page. Names match the care guides (data/care.ts).
+  ['care', 'Waxing iron', true],
+  ['care', 'Glide wax (fluor-free)', true, 'unknown', '', 'For regular hot waxing.'],
+  ['care', 'Storage wax', false, 'unknown', '', 'A thick layer before summer.'],
+  ['care', 'Plastic scraper', true],
+  ['care', 'Nylon brush', true, 'unknown', '', 'Brush out the wax after scraping.'],
+  ['care', 'Brass brush', false, 'unknown', '', 'Optional: cleans the base before waxing.'],
+  ['care', 'Side edge guide', false, 'unknown', '', 'Holds the file or stone at the right angle.'],
+  ['care', 'Edge file', false, 'unknown', '', 'Only for dull or damaged edges.'],
+  ['care', '2-in-1 diamond and ceramic stone', true, 'unknown', '', 'Regular edge touch-ups.'],
+  ['care', 'Coarse or gummi stone', true, 'unknown', '', 'Burrs and rust.'],
+  ['care', 'P-tex candles or sticks', false, 'unknown', '', 'Fills scratches in the base.'],
+  ['care', 'Metal scraper', false, 'unknown', '', 'Only for scraping P-tex flat, never for wax.'],
+  ['care', 'Two trestles or a ski vise', true, 'unknown', '', 'Holds the skis steady.'],
+  ['care', 'Rubber band for the brakes', true, 'unknown', '', 'Keeps the ski brakes out of the way.'],
 ]
 
 type C = [ClothingItem['layer'], string, CondId[]]
