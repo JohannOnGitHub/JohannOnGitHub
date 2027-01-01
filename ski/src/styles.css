@@ -724,17 +724,12 @@ main > section, .mastery > * { min-width: 0; }
 .peak .ring { color: var(--trail); }
 /* One mastery */
 .mastery { display: grid; gap: 14px; }
-.mastery-top { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 14px 16px; border-radius: 24px; background: var(--trail); color: #fff; }
-.mastery-top h1 { font-size: 2rem; line-height: 1; color: #fff; }
-.mastery-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); color: #fff; text-decoration: none; font-size: 1.8rem; line-height: 1; }
-.mastery-skier { width: 62px; height: 88px; }
-.mastery-bar { grid-column: 1 / -1; font-size: 0.9rem; }
-.mastery-bar .ach-bar { background: rgba(0, 0, 0, 0.25); }
-.mastery-bar .ach-bar i { background: #ffd23f; }
+.mastery-back { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 600; text-decoration: none; text-shadow: 0 1px 8px rgba(4, 14, 26, 0.7); }
+.mastery-bar { padding: 14px 16px 10px; border-radius: 20px; background: var(--surface-solid); box-shadow: var(--shadow); }
 .line-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px; border-radius: 24px; background: color-mix(in srgb, var(--surface-solid) 82%, transparent); }
 .line-tabs button { flex: 0 0 92px; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 4px; border: 2px solid transparent; border-radius: 18px; background: transparent; color: var(--ink); font-size: 0.82rem; text-align: center; line-height: 1.15; }
 .line-tabs button[aria-pressed='true'] { background: color-mix(in srgb, var(--trail) 14%, var(--surface-solid)); border-color: var(--trail); }
-.climb { position: relative; width: 100%; max-width: 420px; justify-self: center; border-radius: 24px; overflow: hidden; background: linear-gradient(#8fc6f2, #dff1fc 340px); }
+.climb { position: relative; width: 100%; max-width: 420px; justify-self: center; border-radius: 24px; overflow: hidden; background: linear-gradient(#2f5f92, #86aed0 150px, #e9d9cf 300px); }
 .climb-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .climb-hill { fill: #f4fafe; stroke: #c9dff0; stroke-width: 2; }
 .trail-off { fill: none; stroke: #c3d5e5; stroke-width: 14; stroke-linecap: round; }
@@ -744,11 +739,11 @@ main > section, .mastery > * { min-width: 0; }
 .step.done .step-dot { background: var(--trail); color: #fff; border-color: #fff; box-shadow: 0 6px 0 color-mix(in srgb, var(--trail) 65%, #000); }
 .step.next .step-dot { border-color: var(--trail); color: var(--trail); box-shadow: 0 6px 0 color-mix(in srgb, var(--trail) 65%, #000); animation: nudge 1.8s ease-in-out infinite; }
 .step-dot i { position: absolute; right: -8px; top: -8px; font-style: normal; font-size: 1.15rem; color: #f2b705; -webkit-text-stroke: 1px #a87d00; }
-.step-name { position: absolute; top: 14px; width: 124px; display: grid; gap: 1px; font-size: 0.92rem; line-height: 1.15; }
+.step-name { position: absolute; top: 14px; width: 124px; display: grid; gap: 1px; font-size: 0.92rem; line-height: 1.15; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 8px #fff; }
 .step.right .step-name { left: 82px; text-align: left; }
 .step.left .step-name { right: 82px; text-align: right; }
 .step-name em { font-style: normal; font-weight: 600; font-size: 0.8rem; color: #47607a; }
-.climb-skier { position: absolute; width: 58px; height: 84px; transform: translate(-50%, -100%); pointer-events: none; }
+.climb-skier { position: absolute; width: 62px; height: 104px; transform: translate(-50%, -100%); pointer-events: none; }
 @keyframes nudge { 50% { transform: translateY(-5px); } }
 .badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; padding: 18px 10px; border-radius: 24px; background: var(--surface-solid); }
 .badges button { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 4px; border: 0; background: none; color: var(--ink); font-size: 0.85rem; line-height: 1.15; text-align: center; }
@@ -772,7 +767,7 @@ main > section, .mastery > * { min-width: 0; }
 .party { position: relative; overflow-x: hidden; }
 .party-in { display: grid; gap: 10px; }
 .party .world { border-radius: 18px; }
-.party-skier { width: 104px; height: 150px; animation: hop 0.7s ease-out 2; justify-self: center; }
+.party-skier { width: 120px; height: 200px; animation: hop 0.7s ease-out 2; justify-self: center; }
 .party-tag { justify-self: center; color: #fff; font-weight: 700; border-radius: 99px; padding: 4px 14px; }
 .party.levelled .piece:last-of-type { animation: pop 0.6s 0.3s ease-out backwards; transform-box: fill-box; transform-origin: 50% 100%; }
 .unlocked { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }

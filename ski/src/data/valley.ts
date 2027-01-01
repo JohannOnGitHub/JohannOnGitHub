@@ -270,7 +270,8 @@ export const MOVES: { id: string; name: string; base: number; flip?: boolean }[]
   { id: '540', name: '540', base: 3 }, { id: '720', name: '720', base: 4 }, { id: '900', name: '900', base: 4.5 }, { id: '1080', name: '1080 or more', base: 5 },
   { id: 'backflip', name: 'Backflip', base: 3, flip: true }, { id: 'frontflip', name: 'Front flip', base: 3.5, flip: true }, { id: 'flat', name: 'Flatspin or rodeo 540', base: 3.5, flip: true },
   { id: 'misty', name: 'Misty 540', base: 3.5, flip: true }, { id: 'cork540', name: 'Cork 540', base: 3.5, flip: true }, { id: 'cork720', name: 'Cork 720', base: 4.5, flip: true },
-  { id: 'cork900', name: 'Cork 900 or more', base: 5, flip: true }, { id: 'double', name: 'Double flip or cork', base: 5.5, flip: true },
+  { id: 'cork900', name: 'Cork 900 or more', base: 5, flip: true }, { id: 'dcork', name: 'Double cork', base: 5.5, flip: true },
+  { id: 'dback', name: 'Double backflip', base: 5.5, flip: true }, { id: 'dfront', name: 'Double front flip', base: 6, flip: true },
 ]
 export const GRABS = ['Safety', 'Mute', 'Japan', 'Tail', 'Nose', 'Blunt', 'Critical', 'Truck driver', 'Octo', 'Other']
 /** Where: bigger and riskier adds, soft and small takes away. `natural` also counts for freeride. */
@@ -281,7 +282,7 @@ export const SPOTS: Record<Spot, { name: string; add: number; natural?: boolean 
 }
 export function trickScore(t: Trick): { level: Level; pts: number } {
   const base = MOVES.find((m) => m.id === t.move)?.base ?? 1
-  const x = Math.min(6, Math.max(1, base + (t.grab ? 0.5 : 0) + (t.switch ? 0.5 : 0) + (t.off ? 0.5 : 0) + SPOTS[t.spot ?? 'medium'].add))
+  const x = Math.min(7, Math.max(1, base + (t.grab ? 0.5 : 0) + (t.switch ? 0.5 : 0) + (t.off ? 0.5 : 0) + SPOTS[t.spot ?? 'medium'].add))
   return { level: Math.min(5, Math.round(x)) as Level, pts: Math.round(x * 10) }
 }
 export const trickName = (t: Trick) => {

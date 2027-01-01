@@ -68,7 +68,7 @@ function Shell() {
   const planResort = route.startsWith('plan-') ? route.slice(5) : null
   const section = tripId || planResort ? 'trips' : route === 'kit' ? 'gear' : route.startsWith('care-') ? 'care' : route.startsWith('valley-') ? 'valley' : route
   const tab = tabOf(route)
-  const scene = SECTION_SCENE[section] ?? 'montblanc'
+  const scene = SECTION_SCENE[route] ?? SECTION_SCENE[section] ?? 'montblanc'
   const days = useStore((s) => s.days)
   const myResorts = useStore((s) => s.resorts)
   const tripsAll = useStore((s) => s.trips)

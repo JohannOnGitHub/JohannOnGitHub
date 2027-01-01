@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { LOG_PAGES, SubNav } from '../components/SubNav'
 import { Swipe } from '../components/Swipe'
 import { MediaStrip } from '../components/Media'
-import { JACKETS, MountainWorld, PIECES, Skier, type Levels } from '../components/MountainWorld'
+import { JACKETS, MountainWorld, PIECES, Skier, SKIER_BOX, type Levels } from '../components/MountainWorld'
 import { Seg, fmtDate, toast, today } from '../components/ui'
 import { LINES, type Line, type Step } from '../data/lines'
 import { resortById, RESORTS } from '../data/resorts'
@@ -214,18 +214,18 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: Page
   )
   const hidden = onTrail(rows, trail).filter((r) => v.hidden.includes(r.id))
   return (
-    <div className="mastery" style={{ ['--trail' as string]: TRAILS[trail].color }}>
-      <div className="mastery-top">
-        <a className="mastery-back" href="#valley" aria-label="Back to your mountain">‹</a>
+    <>
+      <div className="head mastery-head">
         <div>
+          <a className="mastery-back" href="#valley">‹ Your mountain</a>
           <h1>{TRAILS[trail].name}</h1>
-          <span>{st.level ? `${TITLES[trail][st.level - 1]} · level ${st.level}` : 'Level 0'}</span>
+          <p>{st.level ? `Level ${st.level} · ${TITLES[trail][st.level - 1]}` : TRAILS[trail].blurb}</p>
         </div>
-        <svg className="mastery-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg>
-        <div className="mastery-bar">
-          <Bar got={st.next ? st.got : 1} need={st.next ? st.need : 1} />
-          <span>{st.next ? `${st.got}/${st.need} XP to become ${TITLES[trail][st.next - 1]}` : 'Top of the mountain!'}</span>
-        </div>
+      </div>
+      <div className="mastery" style={{ ['--trail' as string]: TRAILS[trail].color }}>
+      <div className="mastery-bar">
+        <span className="between"><b>{st.next ? `Next: ${TITLES[trail][st.next - 1]}` : 'Top of the mountain'}</b>{st.next && <span className="num">{st.got}/{st.need} XP</span>}</span>
+        <Bar got={st.next ? st.got : 1} need={st.next ? st.need : 1} />
       </div>
 
       <div className="line-tabs" role="group" aria-label="Lines">
@@ -258,7 +258,8 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: Page
         )}
       <HowItWorks />
       {node && <StepSheet key={node.key} n={node} v={v} setV={setV} commit={commit} onClose={() => setPicked(null)} />}
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -293,7 +294,7 @@ function Climb({ line, nodes, onPick, levels, jacket }: { line: Line; nodes: Nod
           </button>
         )
       })}
-      <svg className={`climb-skier ${you.x > 180 ? 'r' : 'l'}`} viewBox="-36 -96 72 104" aria-hidden="true" style={{ left: `${((you.x + (here < 0 ? 0 : you.x > 180 ? 62 : -62)) / 360) * 100}%`, top: you.y + 26 }}><Skier levels={levels} jacket={jacket} /></svg>
+      <svg className={`climb-skier ${you.x > 180 ? 'r' : 'l'}`} viewBox={SKIER_BOX} aria-hidden="true" style={{ left: `${(Math.min(328, Math.max(32, you.x + (here < 0 ? 0 : you.x > 180 ? 66 : -66))) / 360) * 100}%`, top: you.y + 26 }}><Skier levels={levels} jacket={jacket} /></svg>
     </section>
   )
 }
@@ -362,7 +363,7 @@ function StepSheet({ n, v, setV, commit, onClose }: { n: Node; v: V; setV: SetV;
         {(info.how || s.kind === 'band') && <p>{s.kind === 'band' && m ? `${row?.title}. ` : ''}{info.how}</p>}
         {implied && <p><b>Unlocked because you've done something harder.</b></p>}
       </div>
-      {ask && (s.kind === 'grab') && chips(MOVES.filter((x) => !['double', '1080', 'cork900'].includes(x.id)).map((x) => [x.id, x.name]), t.move, (move) => setT({ ...t, move }), 'Trick')}
+      {ask && (s.kind === 'grab') && chips(MOVES.filter((x) => !['dcork', 'dback', 'dfront', '1080', 'cork900'].includes(x.id)).map((x) => [x.id, x.name]), t.move, (move) => setT({ ...t, move }), 'Trick')}
       {ask && s.kind === 'spot' && chips(MOVES.filter((x) => x.id !== 'straight').map((x) => [x.id, x.name]), t.move, (move) => setT({ ...t, move }), 'Trick')}
       {ask && s.kind === 'trick' && !butter && chips((wild ? [['nsmall', 'Small, soft'], ['nmedium', 'Medium'], ['nlarge', 'Cliff or booter']] : [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['xl', 'Big air'], ['nmedium', 'Off-piste']]) as [Spot, string][], t.spot, (spot) => setT({ ...t, spot }), 'Size of jump')}
       {ask && s.kind === 'trick' && !butter && chips([['', 'No grab'], ...GRABS.filter((g) => g !== 'Other').map((g) => [g, g] as [string, string])], t.grab ?? '', (g) => setT({ ...t, grab: g || undefined }), 'Grab')}
@@ -398,7 +399,7 @@ function Celebration({ x, levels, jacket, v, setV, onClose }: { x: Party; levels
         <div className="center party-in">
           {up
             ? <><MountainWorld levels={levels} jacket={jacket} label="Your mountain" /><span className="party-tag" style={{ background: TRAILS[up.trail].color }}>{TRAILS[up.trail].name} level {up.level}</span><h2>{TITLES[up.trail][up.level - 1]}</h2><p>New on your mountain: <b>{PIECES[up.trail][up.level - 1].name}</b></p></>
-            : <><svg className="party-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={jacket} /></svg><h2>{x.title}!</h2></>}
+            : <><svg className="party-skier" viewBox={SKIER_BOX} aria-hidden="true"><Skier levels={levels} jacket={jacket} /></svg><h2>{x.title}!</h2></>}
           {x.ups.slice(1).map((u) => <p key={u.trail}>Also: <b>{TITLES[u.trail][u.level - 1]}</b>, {TRAILS[u.trail].name.toLowerCase()} level {u.level}</p>)}
           {x.xp > 0 && <span className="xp huge">+{x.xp} XP</span>}
           {x.unlocked.length > 0 && <div><p><b>Unlocked on the way</b></p><div className="unlocked">{x.unlocked.map((u, i) => <span key={u} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>★ {u}</span>)}</div></div>}
@@ -415,12 +416,12 @@ function Wardrobe({ v, setV, levels, sum, title, onClose }: { v: V; setV: SetV; 
   const titles = [rankOf(sum), ...TRAIL_IDS.flatMap((t) => TITLES[t].slice(0, levels[t]).reverse())]
   return (
     <Sheet onClose={onClose} label="Your skier">
-      <div className="center"><svg className="party-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg><h2>{title}</h2></div>
+      <div className="center"><svg className="party-skier" viewBox={SKIER_BOX} aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg><h2>{title}</h2></div>
       <span className="label">Jacket</span>
       <div className="jackets">{JACKETS.map((j) => <button key={j.id} type="button" disabled={sum < j.from} aria-pressed={(v.jacket ?? 'red') === j.id} aria-label={sum < j.from ? `${j.name}, unlocks at ${j.from} levels` : j.name} onClick={() => setV({ jacket: j.id })} style={{ background: j.color }}>{sum < j.from ? <span>🔒 {j.from}</span> : ''}</button>)}</div>
       <span className="label">Your titles</span>
       <div className="pick wrap">{titles.map((x, i) => <button key={x} type="button" aria-pressed={title === x} onClick={() => setV({ title: i ? x : undefined })}>{x}</button>)}</div>
-      <p className="small muted">Each mastery gives your skier new gear: a race bib, backpack, helmet, rope and tool belt.</p>
+      <p className="small muted">Each mastery gives your skier new gear: goggles, a race bib, a backpack, a helmet, a rope and a tool pouch.</p>
       <button type="button" className="big-btn" onClick={onClose}>Done</button>
     </Sheet>
   )
