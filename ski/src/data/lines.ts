@@ -69,6 +69,6 @@ export const LINES: Line[] = [
   ladder('care', 'edges', '🔪', 'Edges', ach('c-rust', 'c-burr', 'c-side', 'c-base')),
   ladder('care', 'repair', '🩹', 'Base repairs', ach('c-inspect', 'c-ptex', 'c-core', 'c-edge')),
   ladder('care', 'bindings', '🔩', 'Bindings', ach('c-dinread', 'c-adjust', 'c-mount', 'c-remount')),
-  badges('care', 'bench', '🧰', 'Workshop', ach('c-dry', 'c-storage', 'c-shell', 'c-skins', 'c-scraper', 'c-kitfix', 'c-delam', 'c-teach')),
+  badges('care', 'bench', '🧰', 'Workshop', ach('c-dry', 'c-storage', 'c-shell', 'c-skins', 'c-scraper', 'c-kitfix', 'c-delam', 'c-teach', 'c-flat', 'c-weld', 'c-build')),
   ladder('care', 'waxcount', '📅', 'Care log', ach('c-wax1', 'c-wax5', 'c-wax20', 'c-wax50')),
 ]

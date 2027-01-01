@@ -255,6 +255,9 @@ export const ACHIEVEMENTS: Ach[] = [
   { id: 'c-remount', trail: 'care', level: 5, title: 'Remove, plug and remount', how: 'Take bindings off, plug the holes and mount again, then pass a shop release test.' },
   { id: 'c-edge', trail: 'care', level: 5, title: 'Replace an edge section', how: 'Cut out and replace a broken piece of edge.' },
   { id: 'c-race', trail: 'care', level: 5, title: 'Race prep', how: 'Prepare skis for a race: angles, polish, layered wax and structure.' },
+  { id: 'c-flat', trail: 'care', level: 5, title: 'Flatten a base by hand', how: 'Check the base with a true bar, then bring it flat by hand, tip to tail.' },
+  { id: 'c-weld', trail: 'care', level: 5, title: 'Patch a base', how: 'Cut out a damaged piece of base, fit and glue a new one, and finish it flush.' },
+  { id: 'c-build', trail: 'care', level: 5, title: 'Build your own skis', how: 'Press a pair of skis, in a workshop course or your own garage, and ski them.' },
   { id: 'c-kitfix', trail: 'care', level: 3, title: 'Field repair', how: 'Fix broken gear on the mountain with the kit in your backpack.' },
   { id: 'c-teach', trail: 'care', level: 4, title: 'Run the workshop', how: 'Tune a whole group’s skis, or teach someone to do it.' },
   { id: 'c-wax1', trail: 'care', level: 1, title: 'First care entry', how: 'Log care on one of your items.', exp: true, auto: (s) => count(s.care, 1) },
@@ -301,7 +304,8 @@ export function measured(m: Measure, value: number): Level | null {
   return l ? (l as Level) : null
 }
 export const points = (l?: Level) => (l ? l * 10 : 0)
-/** Points that complete a level: about five things of that difficulty. */
+/** Points that complete a level: about five things of that difficulty. Level 5 counts only extreme
+ * things, so each mastery needs at least five of them in the catalogue (have more, for choice). */
 export const levelNeeds = (l: Level) => l * 50
 
 export type Row = Ach & { trails: Trail[]; custom?: boolean; edited?: boolean; logged?: boolean; autoDone: boolean; progress?: string; done?: ValleyDone; isDone: boolean; implied?: boolean; value?: number; pts: number }
