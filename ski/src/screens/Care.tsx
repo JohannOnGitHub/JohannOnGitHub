@@ -165,7 +165,7 @@ function Tools({ t }: { t: CareTopic }) {
                 {x.note && <div className="sub">{x.note}</div>}
               </div>
               {own
-                ? <a className="small" href={own.status === 'missing' || own.status === 'upgrade' ? '#shop' : listOf(own) === 'care' ? '#care' : '#gear'}>{own.status === 'missing' || own.status === 'upgrade' ? 'On your list' : listOf(own) === 'care' ? 'In your tools' : 'In your gear'}</a>
+                ? <a className="small" href={['missing', 'upgrade', 'ordered'].includes(own.status) ? '#shop' : listOf(own) === 'care' ? '#care' : '#gear'}>{own.status === 'ordered' ? 'Ordered' : own.status === 'missing' || own.status === 'upgrade' ? 'On your list' : listOf(own) === 'care' ? 'In your tools' : 'In your gear'}</a>
                 : <button type="button" className="quiet" onClick={() => addToList(x.name)}>+ Shopping list</button>}
             </div>
           )

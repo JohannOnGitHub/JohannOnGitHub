@@ -457,7 +457,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
   ]
   const cols = [{ title: 'Gear', rows: gear }, { title: 'Clothing', rows: clothes }, { title: 'For this trip', rows: extras }].map((c) => ({ ...c, rows: c.rows.filter((x) => !hidden.has(x.id)) }))
   const all = cols.flatMap((c) => c.rows)
-  const missing = [...gear, ...clothes].filter((x) => !hidden.has(x.id) && (x.status === 'missing' || x.status === 'unknown'))
+  const missing = [...gear, ...clothes].filter((x) => !hidden.has(x.id) && (x.status === 'missing' || x.status === 'ordered' || x.status === 'unknown'))
   const packed = all.filter((x) => trip.checklist[x.id]).length
   const removed = [...gear, ...clothes, ...extras].filter((x) => hidden.has(x.id))
   const [adding, setAdding] = useState('')
@@ -488,7 +488,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
       </p>
       {missing.length > 0 && !(inForecastRange && fc.loading) && (
         <div className="warn">
-          <b>Sort out before you go:</b> {missing.slice(0, 8).map((x) => x.name + (x.status === 'unknown' ? ' (not checked)' : '')).join(', ')}
+          <b>Sort out before you go:</b> {missing.slice(0, 8).map((x) => x.name + (x.status === 'unknown' ? ' (not checked)' : x.status === 'ordered' ? ' (ordered)' : '')).join(', ')}
           {missing.length > 8 && ` and ${missing.length - 8} more`}.
         </div>
       )}
@@ -511,7 +511,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
                   </span>
                 </label>
                 <span className="controls">
-                  {x.status && x.status !== 'have' && <span className={`status st-${x.status}`}>{x.status === 'unknown' ? '?' : x.status === 'upgrade' ? 'Replace' : 'Missing'}</span>}
+                  {x.status && x.status !== 'have' && <span className={`status st-${x.status}`}>{x.status === 'unknown' ? '?' : x.status === 'upgrade' ? 'Replace' : x.status === 'ordered' ? 'Ordered' : 'Missing'}</span>}
                   <button type="button" className="icon-x pack-x" aria-label={`Remove ${x.name} from this trip`} title="Not needed on this trip" onClick={() => { drop(x); toast(`${x.name} removed from this trip`, () => restore(x)) }}>×</button>
                 </span>
               </div>

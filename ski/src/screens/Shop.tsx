@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from '../components/ui'
+import { STATUS, toast } from '../components/ui'
 import { CONDITIONS } from '../data/templates'
 import { ARTIFACT, watchCollection } from '../lib/artifactDb'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { Swipe } from '../components/Swipe'
-import type { ClothingItem, GearItem } from '../lib/types'
+import type { ClothingItem, GearItem, Status } from '../lib/types'
 import { listOf } from '../lib/careLog'
 import { DISCIPLINES } from './Gear'
 import { LAYERS } from './Clothing'
@@ -32,7 +32,7 @@ export const REVIEW_SOURCES: { name: string; url: string; what: string; europe: 
   { name: 'GearJunkie', url: 'https://gearjunkie.com/', what: 'Tested "best of" lists', europe: false },
 ]
 
-type Row = { id: string; kind: 'gear' | 'clothing'; name: string; model: string; status: 'missing' | 'upgrade'; essential: boolean; purpose: string[]; key: string; src: GearItem | ClothingItem }
+type Row = { id: string; kind: 'gear' | 'clothing'; name: string; model: string; status: 'missing' | 'upgrade' | 'ordered'; essential: boolean; purpose: string[]; key: string; src: GearItem | ClothingItem }
 
 export default function Shop() {
   const gearAll = useStore((s) => s.gear)
@@ -52,16 +52,18 @@ export default function Shop() {
     )
   }, [])
 
-  const rows = useMemo<Row[]>(() => {
-    const g = live(gearAll).filter((x) => x.status === 'missing' || x.status === 'upgrade').map<Row>((x) => ({
+  const [rows, ordered] = useMemo<[Row[], Row[]]>(() => {
+    const on = (x: { status: string }) => x.status === 'missing' || x.status === 'upgrade' || x.status === 'ordered'
+    const g = live(gearAll).filter(on).map<Row>((x) => ({
       id: x.id, kind: 'gear', name: x.slot, model: x.model, status: x.status as Row['status'], essential: x.essential,
       purpose: [listOf(x) === 'shared' ? 'Any skiing' : DISCIPLINES[listOf(x)]], key: picksKey(x.slot), src: x,
     }))
-    const c = live(clothesAll).filter((x) => x.status === 'missing' || x.status === 'upgrade').map<Row>((x) => ({
+    const c = live(clothesAll).filter(on).map<Row>((x) => ({
       id: x.id, kind: 'clothing', name: x.name, model: x.model, status: x.status as Row['status'], essential: false,
       purpose: x.conditions.map((k) => CONDITIONS[k].name), key: picksKey(x.name), src: x,
     }))
-    return [...g.sort((a, b) => Number(b.essential) - Number(a.essential)), ...c]
+    const all = [...g.sort((a, b) => Number(b.essential) - Number(a.essential)), ...c]
+    return [all.filter((r) => r.status !== 'ordered'), all.filter((r) => r.status === 'ordered')]
   }, [gearAll, clothesAll])
   const [name, setName] = useState('')
   const [kind, setKind] = useState<'gear' | 'clothing'>('gear')
@@ -112,7 +114,7 @@ export default function Shop() {
         <div>
           <div className="label">To buy</div>
           <h1>Shopping list</h1>
-          <p>Everything you marked Missing or Replace. Tap Picks for the best-reviewed options, Bought when it's yours; swipe left if you don't need it.</p>
+          <p>Everything you marked Missing or Replace. Tap Picks for the best-reviewed options, Ordered when it's on its way, Bought when it's yours; swipe left if you don't need it.</p>
         </div>
       </div>
       <SubNav label="Kit" items={KIT_PAGES} current="shop" />
@@ -125,6 +127,15 @@ export default function Shop() {
           </button>
         ))}
       </div>
+
+      {ordered.length > 0 && (
+        <section className="panel">
+          <div className="between"><h2>On its way</h2><span className="small muted">{ordered.length} {ordered.length === 1 ? 'item' : 'items'}</span></div>
+          <div className="list">
+            {ordered.map((r) => <Swipe key={r.id} label="Not needed" onDelete={() => notNeeded(r)}><ShopItem r={r} picksError={null} loaded={false} /></Swipe>)}
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div className="between">
@@ -185,25 +196,27 @@ function ShopItem({ r, picks: saved, picksError, loaded }: { r: Row; picks?: Pic
       () => setAsked({ state: 'failed' }),
     )
   }
-  const bought = () => {
-    if (r.kind === 'gear') upsert('gear', { ...(r.src as GearItem), status: 'have' })
-    else upsert('clothing', { ...(r.src as ClothingItem), status: 'have' })
-    toast(`${r.name} marked as bought`)
+  const mark = (status: Status, text: string) => {
+    const save = (x: GearItem | ClothingItem) => (r.kind === 'gear' ? upsert('gear', x as GearItem) : upsert('clothing', x as ClothingItem))
+    save({ ...r.src, status })
+    toast(`${r.name} ${text}`, () => save(r.src))
   }
+  const ordered = r.status === 'ordered'
   return (
     <div className="item shop-row">
       <div>
         <div className="name">{r.name}{r.essential && <span className="ess">Essential</span>}</div>
         <div className="sub">
-          <span className={`status st-${r.status}`}>{r.status === 'missing' ? 'Missing' : 'Replace'}</span>
-          {r.model ? ` Current: ${r.model}` : r.kind === 'clothing' && r.purpose.length ? ` For ${r.purpose.join(', ').toLowerCase()}` : ''}
+          <span className={`status st-${r.status}`}>{STATUS[r.status]}</span>
+          {r.model ? ` ${r.status === 'upgrade' ? 'Current: ' : ''}${r.model}` : r.kind === 'clothing' && r.purpose.length ? ` For ${r.purpose.join(', ').toLowerCase()}` : ''}
         </div>
       </div>
       <div className="controls">
-        <button type="button" className={open ? 'shop-btn' : 'shop-btn ghost'} onClick={() => { if (!open && !picks && loaded && asked.state === 'idle') research(); setOpen(!open) }} aria-expanded={open}>
+        {!ordered && <button type="button" className={open ? 'shop-btn' : 'shop-btn ghost'} onClick={() => { if (!open && !picks && loaded && asked.state === 'idle') research(); setOpen(!open) }} aria-expanded={open}>
           {open ? 'Hide' : 'Picks'}
-        </button>
-        <button type="button" className="shop-btn quiet" onClick={bought} aria-label={`Bought ${r.name}`}>✓ Bought</button>
+        </button>}
+        {!ordered && <button type="button" className="shop-btn quiet" onClick={() => mark('ordered', 'marked as ordered')} aria-label={`Ordered ${r.name}`}>Ordered</button>}
+        <button type="button" className="shop-btn quiet" onClick={() => mark('have', ordered ? 'marked as arrived' : 'marked as bought')} aria-label={`${ordered ? 'Arrived' : 'Bought'}: ${r.name}`}>{ordered ? '✓ Arrived' : '✓ Bought'}</button>
       </div>
       {open && (<div style={{ gridColumn: '1 / -1' }}>{
         picks ? (
