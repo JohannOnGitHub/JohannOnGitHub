@@ -49,6 +49,7 @@ export type SkiDay = Rec & {
   highlight: string
   notes: string
   photos?: { id: string; url: string }[]
+  fromTrip?: string // logged automatically from this trip
 }
 
 export type DayKind = 'ski' | 'travel' | 'rest' | 'off'
@@ -68,6 +69,7 @@ export type Trip = Rec & {
   dayTypes?: Record<string, DayKind> // per date; missing means a ski day
   source?: string // e.g. "Trips Calendar" when copied from there
   bookings?: string[] // booked items and costs from the source
+  autoLogged?: string[] // ski days already put into the log automatically
 }
 
 /** A resort you added yourself (stored with your data, shown on the Resorts tab). */

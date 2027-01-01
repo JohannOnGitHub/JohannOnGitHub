@@ -100,6 +100,7 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
           {d.types.map((t) => <span key={t} className="tag" style={{ color: TYPE_COLOR[t], fontWeight: 600 }}>{SKI_TYPE[t]}</span>)}
           <span className="tag">{SNOW[d.snow]}</span>
         </div>
+        {d.fromTrip && !d.rating && !d.highlight && !d.notes && <p className="small muted">Logged from your trip. Tap Edit to add snow, a rating and photos.</p>}
         {d.highlight && <p style={{ fontWeight: 500 }}>{d.highlight}</p>}
         {d.notes && <p className="small">{d.notes}</p>}
         <p className="small muted num">{meta.join('  ·  ')}</p>

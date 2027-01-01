@@ -6,6 +6,7 @@ import { ARTIFACT } from './lib/artifactDb'
 import { CLOUD, useAuth } from './lib/cloud'
 import { live, useBackend, useStore } from './lib/store'
 import { tidyPlaces } from './lib/places'
+import { autoLogTrips } from './lib/autoLog'
 import Clothing from './screens/Clothing'
 import Gear from './screens/Gear'
 import Home from './screens/Home'
@@ -70,10 +71,11 @@ function Shell() {
   const scene = SECTION_SCENE[section] ?? 'montblanc'
   const days = useStore((s) => s.days)
   const myResorts = useStore((s) => s.resorts)
+  const tripsAll = useStore((s) => s.trips)
   const ready = backend.state === 'ready' || backend.state === 'local'
   useEffect(() => {
-    if (ready) void tidyPlaces()
-  }, [ready, days, myResorts])
+    if (ready) void tidyPlaces().then(() => autoLogTrips())
+  }, [ready, days, myResorts, tripsAll])
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
 
