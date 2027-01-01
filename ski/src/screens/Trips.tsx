@@ -11,6 +11,7 @@ import { getHome } from '../data/home'
 import { avalanche, depthOn, forecast, history, verdict, weatherLabel, type Forecast } from '../lib/conditions'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { DAY_KIND, setDayKind, skiDayCount, tripDays } from '../lib/tripDays'
+import { listOf } from '../lib/careLog'
 import { packConditions, tripExtras } from '../lib/packing'
 import type { DayKind, Discipline, SkiType, Trip } from '../lib/types'
 
@@ -444,7 +445,7 @@ function Packing({ trip, set }: { trip: Trip; set: (p: Partial<Trip>) => void })
   const disciplines = new Set(trip.types.flatMap((t) => NEEDS[t]))
   type Row = { id: string; name: string; model?: string; status?: string; why?: string; custom?: boolean }
   const gear: Row[] = live(gearAll)
-    .filter((g) => (g.discipline === 'shared' || disciplines.has(g.discipline as Discipline)) && (g.essential || g.status === 'have') && g.status !== 'na')
+    .filter((g) => listOf(g) !== 'care' && (g.discipline === 'shared' || disciplines.has(g.discipline as Discipline)) && (g.essential || g.status === 'have') && g.status !== 'na')
     .map((g) => ({ id: g.id, name: g.slot, model: g.model, status: g.status }))
   const clothes: Row[] = live(clothesAll)
     .filter((c) => c.conditions.some((x) => plan.conds.has(x)) && c.status !== 'na')

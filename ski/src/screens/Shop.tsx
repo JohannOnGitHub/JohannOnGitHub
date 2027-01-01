@@ -5,6 +5,7 @@ import { ARTIFACT, watchCollection } from '../lib/artifactDb'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { Swipe } from '../components/Swipe'
 import type { ClothingItem, GearItem } from '../lib/types'
+import { listOf } from '../lib/careLog'
 import { DISCIPLINES } from './Gear'
 import { LAYERS } from './Clothing'
 import { KIT_PAGES, SubNav } from '../components/SubNav'
@@ -54,7 +55,7 @@ export default function Shop() {
   const rows = useMemo<Row[]>(() => {
     const g = live(gearAll).filter((x) => x.status === 'missing' || x.status === 'upgrade').map<Row>((x) => ({
       id: x.id, kind: 'gear', name: x.slot, model: x.model, status: x.status as Row['status'], essential: x.essential,
-      purpose: [x.discipline === 'shared' ? 'Any skiing' : DISCIPLINES[x.discipline]], key: picksKey(x.slot), src: x,
+      purpose: [listOf(x) === 'shared' ? 'Any skiing' : DISCIPLINES[listOf(x)]], key: picksKey(x.slot), src: x,
     }))
     const c = live(clothesAll).filter((x) => x.status === 'missing' || x.status === 'upgrade').map<Row>((x) => ({
       id: x.id, kind: 'clothing', name: x.name, model: x.model, status: x.status as Row['status'], essential: false,
@@ -93,8 +94,8 @@ export default function Shop() {
     if (ess.length && f !== 'gear') groups.push({ title: 'Essentials', rows: ess })
     if (f !== 'essentials') {
       for (const d of Object.keys(DISCIPLINES) as (keyof typeof DISCIPLINES)[]) {
-        const g = rows.filter((r) => r.kind === 'gear' && (r.src as GearItem).discipline === d && (f === 'gear' || !r.essential))
-        if (g.length) groups.push({ title: `Gear · ${DISCIPLINES[d]}`, rows: g })
+        const g = rows.filter((r) => r.kind === 'gear' && listOf(r.src as GearItem) === d && (f === 'gear' || !r.essential))
+        if (g.length) groups.push({ title: d === 'care' ? 'Care · Tools and wax' : `Gear · ${DISCIPLINES[d]}`, rows: g })
       }
     }
   }

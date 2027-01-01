@@ -11,8 +11,10 @@ export type Status = 'have' | 'missing' | 'upgrade' | 'na' | 'unknown'
 /** Every stored record carries an id, a change time and an optional tombstone, so two devices can merge. */
 export type Rec = { id: string; updatedAt: number; deleted?: boolean }
 
+/** Which list an item is on; 'care' is the tools and wax shown on the Care page. */
+export type GearList = Discipline | 'shared' | 'care'
 export type GearItem = Rec & {
-  discipline: Discipline | 'shared'
+  discipline: GearList
   slot: string // what it is: "Skis", "Avalanche transceiver"
   model: string // what you own or want: "Atomic Bent 110"
   status: Status
