@@ -376,7 +376,7 @@ function StepSheet({ n, v, setV, commit, onClose }: { n: Node; v: V; setV: SetV;
       {ask && isTrick && <div className="pick"><button type="button" aria-pressed={!!t.switch} onClick={() => setT({ ...t, switch: !t.switch })}>Switch</button><button type="button" aria-pressed={!!t.off} onClick={() => setT({ ...t, off: !t.off })}>Weak side</button></div>}
       {ask && m && <details open={!!text || again}><summary className="small">{row?.id.startsWith('p-run-') ? 'Add your time' : 'Add your exact result'}</summary><ValueField id="step-v" m={m} text={text} onText={setText} /></details>}
       {row?.value != null && m && <p className="center small">Your best: <b>{fmtValue(row.value, m.unit)}</b></p>}
-      {row?.auto && !done && <p className="center small">This fills itself from your ski log{row.progress ? `: ${row.progress}` : ''}. Did it before Ski Base? Tap the button.</p>}
+      {row?.progress && !done && <p className="center small">Your ski log says <b>{row.progress}</b>. Tap the button when you've done it.</p>}
       {own && !again && <Memory id={row!.id} v={v} setV={setV} />}
       {ask
         ? <button type="button" className="big-btn" disabled={bad} onClick={save}>{isTrick ? 'I landed it!' : 'I did it!'} <span>+{score.pts} XP</span></button>
@@ -493,6 +493,7 @@ const HowItWorks = () => (
   <details className="small">
     <summary>How levels work</summary>
     <p>Harder steps give more XP: easy 10, up to 50 for extreme. Only steps at least as hard as a level count towards it, so easy ones alone stop at level 1.</p>
+    <p>Everyone starts at 0, and only what you tap counts. Your ski log shows how far you are, but never gives XP by itself.</p>
     <p>Jump in anywhere. A hard skill takes you straight up, and on a climb it unlocks everything below it. Ski days, courses, top speed and your own achievements give XP but don't skip levels.</p>
     <p>Bigger jumps, grabs, switch and your weak side add XP. Off-piste tricks count for freestyle and freeride. The scale is Ski Base's own estimate.</p>
   </details>
@@ -536,7 +537,7 @@ function LogIt({ v, setV, rows, trail, next, commit, onClose }: { v: V; setV: Se
   const [d, setD] = useState<ValleyDone>(blank)
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
   const hits = rows
-    .filter((r) => !r.trick && !r.old && (r.measure || (!r.isDone && !r.auto)))
+    .filter((r) => !r.trick && !r.old && (r.measure || !r.isDone))
     .filter((r) => words.every((w) => `${r.title} ${r.how} ${r.level ? DIFFICULTY[r.level] : ''}`.toLowerCase().includes(w)))
     .sort((a, b) => Number(a.isDone) - Number(b.isDone) || Math.abs((a.level ?? next) - next) - Math.abs((b.level ?? next) - next))
   const choose = (x: { row?: Row; title: string }) => { setPick(x); setD(blank()); setText(''); setLevel(x.row?.level ?? next); setOpen(false) }
@@ -656,8 +657,7 @@ function AchRow({ r, v, setV, onRemove, onDone }: { onDone: () => void; r: Row; 
     // Measured things need a result first; logged tricks are deleted, not unticked.
     if (r.logged || (r.measure && !d)) setOpen(true)
     else if (d) { setDone(null); toast(`${r.title} unmarked`) }
-    else if (!r.autoDone) { setDone({ date: today(), place: '', note: '' }); onDone(); setOpen(true) }
-    else setOpen(true)
+    else { setDone({ date: today(), place: '', note: '' }); onDone(); setOpen(true) }
   }
   return (
     <div className="item ach-row">
@@ -666,9 +666,8 @@ function AchRow({ r, v, setV, onRemove, onDone }: { onDone: () => void; r: Row; 
         <div className="name">{r.title}{r.custom && <span className="tag" style={{ marginLeft: 6 }}>Yours</span>} <Diff r={r} /></div>
         <div className="sub">
           {d ? [r.value != null && fmtValue(r.value, r.measure!.unit), r.logged && r.how, d.date && fmtDate(d.date, { day: 'numeric', month: 'short', year: 'numeric' }), d.place, d.note].filter(Boolean).join(' · ') || 'Done'
-            : r.autoDone ? (r.value != null ? `${fmtValue(r.value, r.measure!.unit)}, from your records` : 'Reached, from your log')
             : r.how}
-          {r.auto && !r.isDone && r.progress && <> · <b className="num">{r.progress}</b></>}
+          {!r.isDone && r.progress && <> · in your log: <b className="num">{r.progress}</b></>}
         </div>
       </div>
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>
@@ -690,14 +689,14 @@ function AchRow({ r, v, setV, onRemove, onDone }: { onDone: () => void; r: Row; 
               {(d?.past?.length ?? 0) > 0 && <span className="small muted">Earlier: {[...d!.past!].reverse().map((x) => `${fmtValue(x.value, r.measure!.unit)}${x.date ? ` (${long(x.date)})` : ''}`).join(', ')}</span>}
             </>
           )}
-          {(d || r.autoDone) && (
+          {d && (
             <div className="fields">
               <div className="field"><label className="label" htmlFor={`vd-${r.id}`}>When</label><input id={`vd-${r.id}`} type="date" value={d?.date ?? ''} onChange={(e) => setDone({ ...d, date: e.target.value, place: d?.place ?? '', note: d?.note ?? '' })} /></div>
               <div className="field"><label className="label" htmlFor={`vp-${r.id}`}>Where</label><input id={`vp-${r.id}`} list="valley-resorts" value={d?.place ?? ''} onChange={(e) => setDone({ ...d, date: d?.date ?? today(), place: e.target.value, note: d?.note ?? '' })} /></div>
               <div className="field"><label className="label" htmlFor={`vn-${r.id}`}>Note</label><input id={`vn-${r.id}`} value={d?.note ?? ''} placeholder="How it went" onChange={(e) => setDone({ ...d, date: d?.date ?? today(), place: d?.place ?? '', note: e.target.value })} /></div>
             </div>
           )}
-          {(d || r.autoDone) && (
+          {d && (
             <MediaStrip media={d?.media ?? []} onChange={(media) => setDone({ ...d, date: d?.date ?? today(), place: d?.place ?? '', note: d?.note ?? '', media })} label="Photos and videos of it" />
           )}
           {!r.logged && <div className="fields">
@@ -706,7 +705,7 @@ function AchRow({ r, v, setV, onRemove, onDone }: { onDone: () => void; r: Row; 
           </div>}
           {r.custom && <LevelSelect id={`vl-${r.id}`} value={r.level} onChange={(level) => setText({ level })} />}
           <div className="row">
-            {!r.autoDone && !r.logged && (d || !r.measure) && <button type="button" className="quiet" onClick={toggle}>{d ? 'Mark as not done' : 'Mark as done'}</button>}
+            {!r.logged && (d || !r.measure) && <button type="button" className="quiet" onClick={toggle}>{d ? 'Mark as not done' : 'Mark as done'}</button>}
             {r.edited && !r.custom && <button type="button" className="link" onClick={() => { const edits = { ...v.edits }; delete edits[r.id]; setV({ edits }) }}>Reset text</button>}
             <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={onRemove}>{r.custom || r.logged ? 'Delete' : 'Hide'}</button>
           </div>

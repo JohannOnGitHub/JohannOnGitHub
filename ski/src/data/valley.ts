@@ -25,8 +25,9 @@ export const TRAIL_TYPE = { piste: 'piste', freeride: 'freeride', freestyle: 'pa
 
 /** Measured achievements: `bands` are the results where easy, moderate… extreme start. */
 export type Measure = { label: string; unit: string; bands: number[]; lower?: boolean; min?: Level; legacy?: number; auto?: (s: LogStats) => number }
+/** `auto` (here and above) only shows what your log says. Nothing is ever marked as done for you. */
 /** `exp` marks experience (days, places, courses): it gives points but doesn't prove a level. */
-export type Ach = { id: string; trail: Trail; level?: Level; title: string; how: string; exp?: boolean; old?: boolean; auto?: (s: LogStats) => { done: boolean; progress?: string }; measure?: Measure; trick?: Trick }
+export type Ach = { id: string; trail: Trail; level?: Level; title: string; how: string; exp?: boolean; old?: boolean; auto?: (s: LogStats) => string; measure?: Measure; trick?: Trick }
 
 export type LogStats = { days: number; season: number; places: number; countries: number; powder: number; park: number; freeride: number; touring: number; top: number; waxed: number; care: number }
 
@@ -52,7 +53,7 @@ export function logStats(days: SkiDay[], p?: Profile, gear: GearItem[] = []): Lo
   }
 }
 
-const count = (v: number, goal: number) => ({ done: v >= goal, progress: `${Math.min(v, goal)}/${goal}` })
+const count = (v: number, goal: number) => `${Math.min(v, goal)}/${goal}`
 
 /** Legendary European runs: skiing one counts; add a time and your average speed decides the rest.
  * [id, name, resort, country, difficulty just to ski it, length in km if you can time it] */
@@ -308,30 +309,30 @@ export const points = (l?: Level) => (l ? l * 10 : 0)
  * things, so each mastery needs at least five of them in the catalogue (have more, for choice). */
 export const levelNeeds = (l: Level) => l * 50
 
-export type Row = Ach & { trails: Trail[]; custom?: boolean; edited?: boolean; logged?: boolean; autoDone: boolean; progress?: string; done?: ValleyDone; isDone: boolean; implied?: boolean; value?: number; pts: number }
+export type Row = Ach & { trails: Trail[]; custom?: boolean; edited?: boolean; logged?: boolean; progress?: string; done?: ValleyDone; isDone: boolean; implied?: boolean; value?: number; pts: number }
 export type Scored = Pick<Row, 'level' | 'pts' | 'exp' | 'custom' | 'isDone' | 'trick'>
 
 /** Everything in the catalogue, your own achievements and your tricks, with what you've done. */
 export function rowsFor(v: Valley, stats: LogStats): Row[] {
   const base: Row[] = [...ACHIEVEMENTS, ...v.custom].map((a: Ach) => {
-    const e = v.edits[a.id], done = v.done[a.id], auto = a.auto?.(stats)
+    const e = v.edits[a.id], done = v.done[a.id]
     const row: Row = {
       ...a, trails: [a.trail], title: e?.title || a.title, how: e?.how ?? a.how, edited: !!e, custom: v.custom.some((c) => c.id === a.id),
-      autoDone: !!auto?.done, progress: auto?.progress, done, isDone: !!auto?.done || !!done, pts: points(a.level),
+      progress: a.auto?.(stats), done, isDone: !!done, pts: points(a.level),
     }
     if (a.measure) {
-      const own = done?.value ?? (done ? a.measure.legacy : undefined), log = a.measure.auto?.(stats) || undefined
-      row.value = own != null && log != null ? Math.max(own, log) : own ?? log
-      row.autoDone = log != null && measured(a.measure, log) != null
+      const log = a.measure.auto?.(stats)
+      if (log) row.progress = `${log} ${a.measure.unit}`
+      row.value = done?.value ?? (done ? a.measure.legacy : undefined)
       const l = row.value != null ? measured(a.measure, row.value) : null
-      if (row.isDone || row.autoDone) { row.level = l ?? a.level ?? 1; row.pts = points(row.level); row.isDone = true }
+      if (row.isDone) { row.level = l ?? a.level ?? 1; row.pts = points(row.level) }
     }
     if (a.trick) Object.assign(row, trickScore(a.trick))
     return row
   })
   const tricks: Row[] = (v.tricks ?? []).map((t) => ({
     id: t.id, trail: 'freestyle', trails: SPOTS[t.spot ?? 'medium'].natural ? ['freestyle', 'freeride'] : ['freestyle'],
-    title: trickName(t), how: SPOTS[t.spot ?? 'medium'].name, trick: t, logged: true, autoDone: false, done: t, isDone: true, ...trickScore(t),
+    title: trickName(t), how: SPOTS[t.spot ?? 'medium'].name, trick: t, logged: true, done: t, isDone: true, ...trickScore(t),
   }))
   const rows = [...base.filter((r) => !r.old || r.done), ...tricks]
   // Ladders: the highest step you've done unlocks every step below it.
@@ -343,7 +344,7 @@ export function rowsFor(v: Valley, stats: LogStats): Row[] {
       if (s.kind === 'ach') { const row = rows.find((r) => r.id === s.id); if (row) { row.isDone = true; row.implied = true } }
       if (s.kind === 'trick') {
         const t: Trick = { move: s.move, spot: s.where === 'butter' ? 'flat' : s.where === 'natural' ? 'nmedium' : 'medium' }
-        rows.push({ id: `imp-${line.id}-${s.move}`, trail: line.trail, trails: [line.trail], title: trickName(t), how: '', trick: t, autoDone: false, isDone: true, implied: true, ...trickScore(t) })
+        rows.push({ id: `imp-${line.id}-${s.move}`, trail: line.trail, trails: [line.trail], title: trickName(t), how: '', trick: t, isDone: true, implied: true, ...trickScore(t) })
       }
     })
   }
