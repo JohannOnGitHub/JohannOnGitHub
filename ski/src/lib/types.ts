@@ -131,10 +131,12 @@ export type State = {
 
 /** Valley of Achievements: what you've done, your own achievements, edits and hidden ones. */
 export type Trail = 'piste' | 'freeride' | 'freestyle' | 'touring'
+/** How hard an achievement is: 1 easy, 2 moderate, 3 hard, 4 expert, 5 extreme. */
+export type Level = 1 | 2 | 3 | 4 | 5
 export type ValleyDone = { date: string; place: string; note: string; media?: { id: string; url: string; kind: 'photo' | 'video' | 'link' }[] }
 export type Valley = {
   done: Record<string, ValleyDone>
-  custom: { id: string; trail: Trail; title: string; how: string }[]
+  custom: { id: string; trail: Trail; title: string; how: string; level?: Level }[]
   edits: Record<string, { title: string; how: string }>
   hidden: string[]
 }
