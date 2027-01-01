@@ -548,7 +548,7 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .onb-dots button[aria-selected='true'] { width: 24px; background: #fff; }
 .onb-next { background: #fff; color: #0b2038; border: 0; padding: 10px 20px; border-radius: 99px; }
 
-@media (max-height: 640px) { .onb-week, .onb-photo { display: none; } .onb-world { width: 232px; padding: 12px; } .onb-tag { font-size: 0.76rem; padding: 6px 10px; } .onb-text h1 { font-size: 1.9rem; } }
+@media (max-height: 640px) { .onb-week, .onb-photo { display: none; } .onb-world { width: 240px; padding: 10px; gap: 6px; } .onb-world .onb-line { padding: 5px 8px; font-size: 0.82rem; white-space: nowrap; } .onb-tag { font-size: 0.76rem; padding: 6px 10px; } .onb-text h1 { font-size: 1.9rem; } }
 
 /* Where you've skied */
 .visited-count { font-size: 0.95rem; }
