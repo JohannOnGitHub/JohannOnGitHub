@@ -47,8 +47,8 @@ export default function Home({ go }: { go: (h: string) => void }) {
     { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}` },
     { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready' },
     { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready' },
-    { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy' },
     { id: 'care', title: 'Care', stat: String(careDueN), sub: careDueN === 1 ? 'thing due' : careDueN ? 'things due' : '12 care guides' },
+    { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy' },
     { id: 'resorts', title: 'Resorts', stat: String(RESORTS.length), sub: 'resorts and glaciers' },
   ]
 
