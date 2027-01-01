@@ -5,9 +5,10 @@ import * as A from '../components/GearArt'
 import { KIT_PAGES, SubNav } from '../components/SubNav'
 import { toast } from '../components/ui'
 import { CARE_TOPICS, topicById, type ArtKey, type CareTopic } from '../data/care'
-import { careDue } from '../lib/careLog'
+import { careDue, listOf } from '../lib/careLog'
 import { live, newId, upsert, useStore } from '../lib/store'
 import type { CondId } from '../lib/types'
+import { AddGear, GearRow } from './Gear'
 import { GearCareGuide, LayeringGuide, WaxGuide } from './Guides'
 
 const ART: Record<ArtKey, () => ReactNode> = {
@@ -24,6 +25,7 @@ export default function Care({ topic }: { topic: string | null }) {
 function Hub() {
   const gearAll = useStore((s) => s.gear)
   const daysAll = useStore((s) => s.days)
+  const tools = useMemo(() => live(gearAll).filter((g) => listOf(g) === 'care'), [gearAll])
   const due = useMemo(() => careDue(live(gearAll), live(daysAll)), [gearAll, daysAll])
   return (
     <>
@@ -53,6 +55,14 @@ function Hub() {
         ) : (
           <p className="small muted">Log when you wax, sharpen or service something: open an item on the Gear page, tap Edit, and add it to its care log. What's due then shows here.</p>
         )}
+      </section>
+
+      <section className="panel">
+        <div className="between"><h2>Your tools and wax</h2><a className="small" href="#shop">Shopping list →</a></div>
+        {tools.length
+          ? <div className="list">{tools.map((g) => <GearRow key={g.id} g={g} showDiscipline={false} />)}</div>
+          : <p className="small muted">Add the wax, scraper, brushes and edge tools you have or need.</p>}
+        <AddGear discipline="care" />
       </section>
 
       <div className="care-grid">
@@ -139,7 +149,7 @@ function Tools({ t }: { t: CareTopic }) {
   const mine = live(gearAll)
   const has = (name: string) => mine.find((g) => g.slot.toLowerCase() === name.toLowerCase())
   const addToList = (name: string) => {
-    upsert('gear', { id: newId('g'), updatedAt: 0, discipline: 'shared', slot: name, model: '', status: 'missing', essential: false, note: `For ${t.title.toLowerCase()}` })
+    upsert('gear', { id: newId('g'), updatedAt: 0, discipline: listOf({ discipline: 'shared', slot: name }), slot: name, model: '', status: 'missing', essential: false, note: `For ${t.title.toLowerCase()}` })
     toast(`${name} added to your shopping list`)
   }
   return (
@@ -155,7 +165,7 @@ function Tools({ t }: { t: CareTopic }) {
                 {x.note && <div className="sub">{x.note}</div>}
               </div>
               {own
-                ? <a className="small" href={own.status === 'missing' || own.status === 'upgrade' ? '#shop' : '#gear'}>{own.status === 'missing' || own.status === 'upgrade' ? 'On your list' : 'In your gear'}</a>
+                ? <a className="small" href={own.status === 'missing' || own.status === 'upgrade' ? '#shop' : listOf(own) === 'care' ? '#care' : '#gear'}>{own.status === 'missing' || own.status === 'upgrade' ? 'On your list' : listOf(own) === 'care' ? 'In your tools' : 'In your gear'}</a>
                 : <button type="button" className="quiet" onClick={() => addToList(x.name)}>+ Shopping list</button>}
             </div>
           )

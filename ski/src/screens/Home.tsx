@@ -12,7 +12,7 @@ import { coverage } from './Gear'
 import { currentSeason, seasonOf } from './Log'
 import { UpcomingDays } from './Profile'
 import { visited } from '../lib/visited'
-import { careDue } from '../lib/careLog'
+import { careDue, listOf } from '../lib/careLog'
 import { EMPTY_VALLEY, logStats, onTrail, rowsFor, standing, TRAIL_IDS } from '../data/valley'
 
 export default function Home({ go }: { go: (h: string) => void }) {
@@ -26,7 +26,7 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const season = currentSeason()
   const inSeason = days.filter((d) => seasonOf(d.date) === season).length
   const toBuy = [...gear, ...clothing].filter((x) => x.status === 'missing' || x.status === 'upgrade').length
-  const g = coverage(gear)
+  const g = coverage(gear.filter((x) => listOf(x) !== 'care'))
   const c = (Object.keys(CONDITIONS) as CondId[]).map((k) => readiness(clothing, k)).reduce((a, r) => ({ have: a.have + r.have, total: a.total + r.total }), { have: 0, total: 0 })
   const next = trips[0]
   const nextR = next && resortById(next.resortId)

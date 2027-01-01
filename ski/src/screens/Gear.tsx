@@ -4,14 +4,15 @@ import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
 import { KIT_PAGES, SubNav } from '../components/SubNav'
-import type { CareEntry, CareKind, Discipline, GearItem, Status } from '../lib/types'
-import { CARE_KIND, skiDaysSince } from '../lib/careLog'
+import type { CareEntry, CareKind, GearItem, GearList, Status } from '../lib/types'
+import { CARE_KIND, listOf, skiDaysSince } from '../lib/careLog'
 
-export const DISCIPLINES: Record<Discipline | 'shared', string> = {
+export const DISCIPLINES: Record<GearList, string> = {
   allmountain: 'All mountain & freeride',
   park: 'Park',
   touring: 'Touring',
   shared: 'For every kind',
+  care: 'Tools and wax',
 }
 
 /** Ready = owned or not needed. Every item on the list counts toward the total. */
@@ -23,8 +24,8 @@ export function coverage(items: GearItem[]) {
 export default function Gear() {
   const all = useStore((s) => s.gear)
   const gear = useMemo(() => live(all), [all])
-  const [tab, setTab] = useState<Discipline | 'shared'>('allmountain')
-  const shown = gear.filter((g) => g.discipline === tab)
+  const [tab, setTab] = useState<GearList>('allmountain')
+  const shown = gear.filter((g) => listOf(g) === tab)
 
   return (
     <>
@@ -38,10 +39,10 @@ export default function Gear() {
       <SubNav label="Kit" items={KIT_PAGES} current="gear" />
 
       <div className="kit-cards">
-        {(['allmountain', 'park', 'touring', 'shared'] as (Discipline | 'shared')[]).map((d) => {
-          const c = coverage(gear.filter((g) => g.discipline === d))
-          const missing = gear.filter((g) => g.discipline === d && g.essential && g.status === 'missing').length
-          const unknown = gear.filter((g) => g.discipline === d && g.status === 'unknown').length
+        {(['allmountain', 'park', 'touring', 'shared'] as GearList[]).map((d) => {
+          const c = coverage(gear.filter((g) => listOf(g) === d))
+          const missing = gear.filter((g) => listOf(g) === d && g.essential && g.status === 'missing').length
+          const unknown = gear.filter((g) => listOf(g) === d && g.status === 'unknown').length
           return (
             <button key={d} type="button" className="kit-card" aria-pressed={tab === d} onClick={() => setTab(d)}>
               <span className="between" style={{ width: '100%' }}>
@@ -73,14 +74,16 @@ export default function Gear() {
         )}
         <AddGear discipline={tab} />
       </section>
-      <a className="guide-link" href="#care"><span className="guide-link-ico" aria-hidden="true">🛠</span><span><b>Take care of your gear</b><span className="small muted" style={{ display: 'block' }}>Waxing, edges, bindings, boots, skins and more: how, when, and what to buy.</span></span><span aria-hidden="true">›</span></a>
+      <a className="guide-link" href="#care"><span className="guide-link-ico" aria-hidden="true">🛠</span><span><b>Tools, wax and care guides</b><span className="small muted" style={{ display: 'block' }}>Your scraper, wax and edge tools are on the Care page, with how and when to use them.</span></span><span aria-hidden="true">›</span></a>
     </>
   )
 }
 
-function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }) {
+export function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }) {
   const [open, setOpen] = useState(false)
-  const set = (p: Partial<GearItem>) => upsert('gear', { ...g, ...p })
+  const tool = listOf(g) === 'care'
+  // Renaming a tool must not move it back to the Gear page, so editing saves its list.
+  const set = (p: Partial<GearItem>) => upsert('gear', { ...g, ...(tool ? { discipline: 'care' as const } : {}), ...p })
   return (
     <Swipe onDelete={() => deleteWithUndo('gear', g, `${g.slot} removed`)}>
     <div className="item">
@@ -91,7 +94,7 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
         </div>
         {(g.model || g.note || showDiscipline) && (
           <div className="sub">
-            {showDiscipline && <>{DISCIPLINES[g.discipline]} · </>}
+            {showDiscipline && <>{DISCIPLINES[listOf(g)]} · </>}
             {g.model && <b style={{ color: 'var(--ink)', fontWeight: 500 }}>{g.model}</b>}
             {g.model && g.note && ' · '}
             {g.note}
@@ -109,9 +112,9 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
             <div className="field"><label className="label" htmlFor={`s-${g.id}`}>Item</label><input id={`s-${g.id}`} value={g.slot} onChange={(e) => set({ slot: e.target.value })} /></div>
           </div>
           <div className="field"><label className="label" htmlFor={`n-${g.id}`}>Notes (size, age, where to buy, price)</label><textarea id={`n-${g.id}`} value={g.note} onChange={(e) => set({ note: e.target.value })} /></div>
-          <CareLog g={g} set={set} />
+          {(!tool || !!g.care?.length) && <CareLog g={g} set={set} />}
           <div className="row">
-            <label className="row small"><input type="checkbox" style={{ width: 'auto' }} checked={g.essential} onChange={(e) => set({ essential: e.target.checked })} /> Essential for this kind of skiing</label>
+            <label className="row small"><input type="checkbox" style={{ width: 'auto' }} checked={g.essential} onChange={(e) => set({ essential: e.target.checked })} /> {tool ? 'Essential tool' : 'Essential for this kind of skiing'}</label>
             <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo('gear', g, `${g.slot} removed`)}>Remove item</button>
           </div>
         </div>
@@ -121,7 +124,7 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
   )
 }
 
-function AddGear({ discipline }: { discipline: Discipline | 'shared' }) {
+export function AddGear({ discipline }: { discipline: GearList }) {
   const [slot, setSlot] = useState('')
   const [status, setStatus] = useState<Status>('have')
   return (
