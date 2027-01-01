@@ -707,3 +707,12 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .kit-card b { font-size: 0.9rem; }
 .kit-card[aria-pressed='true'] { border-color: var(--accent); }
 .kit-card .meter { height: 5px; }
+
+/* Shopping list rows */
+.shop-row .sub .status { font-size: 0.72rem; padding: 1px 7px; }
+.shop-row .controls { display: flex; gap: 6px; align-items: center; }
+.shop-btn { padding: 7px 11px; min-height: 0; font-size: 0.82rem; }
+details.sources summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+details.sources summary::after { content: '›'; font-size: 1.3rem; color: var(--muted); transition: transform 0.15s; }
+details.sources[open] summary::after { transform: rotate(90deg); }
+details.sources summary::-webkit-details-marker { display: none; }

@@ -7,7 +7,7 @@ import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
 import type { ClothingItem, CondId } from '../lib/types'
 
-const LAYERS: Record<ClothingItem['layer'], string> = {
+export const LAYERS: Record<ClothingItem['layer'], string> = {
   base: 'Base layer', mid: 'Mid layer', outer: 'Outer layer', hands: 'Hands', head: 'Head and neck', feet: 'Feet', extra: 'Extras',
 }
 

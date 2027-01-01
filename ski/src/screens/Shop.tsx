@@ -6,6 +6,7 @@ import { live, newId, upsert, useStore } from '../lib/store'
 import { Swipe } from '../components/Swipe'
 import type { ClothingItem, GearItem } from '../lib/types'
 import { DISCIPLINES } from './Gear'
+import { LAYERS } from './Clothing'
 import { KIT_PAGES, SubNav } from '../components/SubNav'
 import { ensurePicks, picksKey, type Picks } from '../lib/research'
 
@@ -35,7 +36,7 @@ type Row = { id: string; kind: 'gear' | 'clothing'; name: string; model: string;
 export default function Shop() {
   const gearAll = useStore((s) => s.gear)
   const clothesAll = useStore((s) => s.clothing)
-  const [filter, setFilter] = useState<'all' | 'gear' | 'clothing'>('all')
+  const [filter, setFilter] = useState<'all' | 'essentials' | 'gear' | 'clothing'>('all')
   const [picks, setPicks] = useState<Map<string, Picks> | null>(null)
   const [picksError, setPicksError] = useState<string | null>(null)
   useEffect(() => {
@@ -61,7 +62,6 @@ export default function Shop() {
     }))
     return [...g.sort((a, b) => Number(b.essential) - Number(a.essential)), ...c]
   }, [gearAll, clothesAll])
-  const shown = rows.filter((r) => filter === 'all' || r.kind === filter)
   const [name, setName] = useState('')
   const [kind, setKind] = useState<'gear' | 'clothing'>('gear')
   const add = () => {
@@ -77,45 +77,84 @@ export default function Shop() {
     toast(`${r.name} taken off your list`, () => (r.kind === 'gear' ? upsert('gear', before as GearItem) : upsert('clothing', before as ClothingItem)))
   }
 
+  type Filter = 'all' | 'essentials' | 'gear' | 'clothing'
+  const count = (f: Filter) => rows.filter((r) => f === 'all' || (f === 'essentials' ? r.essential : r.kind === f)).length
+  const CARDS: { id: Filter; title: string; sub: string }[] = [
+    { id: 'all', title: 'Everything', sub: `${rows.filter((r) => r.status === 'upgrade').length} to replace` },
+    { id: 'essentials', title: 'Essentials', sub: count('essentials') ? 'Get these first' : 'None missing' },
+    { id: 'gear', title: 'Gear', sub: 'By kind of skiing' },
+    { id: 'clothing', title: 'Clothing', sub: 'By layer' },
+  ]
+  const f = filter as Filter
+  // Groups: essentials first, then gear by kind of skiing, then clothing by layer.
+  const groups: { title: string; rows: Row[] }[] = []
+  if (f === 'all' || f === 'essentials' || f === 'gear') {
+    const ess = rows.filter((r) => r.essential)
+    if (ess.length && f !== 'gear') groups.push({ title: 'Essentials', rows: ess })
+    if (f !== 'essentials') {
+      for (const d of Object.keys(DISCIPLINES) as (keyof typeof DISCIPLINES)[]) {
+        const g = rows.filter((r) => r.kind === 'gear' && (r.src as GearItem).discipline === d && (f === 'gear' || !r.essential))
+        if (g.length) groups.push({ title: `Gear · ${DISCIPLINES[d]}`, rows: g })
+      }
+    }
+  }
+  if (f === 'all' || f === 'clothing') {
+    for (const l of Object.keys(LAYERS) as ClothingItem['layer'][]) {
+      const c = rows.filter((r) => r.kind === 'clothing' && (r.src as ClothingItem).layer === l)
+      if (c.length) groups.push({ title: `Clothing · ${LAYERS[l]}`, rows: c })
+    }
+  }
+
   return (
     <>
       <div className="head">
         <div>
           <div className="label">To buy</div>
           <h1>Shopping list</h1>
-          <p>Everything you marked Missing or Replace, in gear and clothing. Open an item to see the best-reviewed options and buy from the brand.</p>
+          <p>Everything you marked Missing or Replace. Tap Picks for the best-reviewed options, Bought when it's yours; swipe left if you don't need it.</p>
         </div>
       </div>
       <SubNav label="Kit" items={KIT_PAGES} current="shop" />
-      <div className="row">
-        <div className="seg" role="group" aria-label="Show">
-          {(['all', 'gear', 'clothing'] as const).map((f) => (
-            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === 'all' ? `All (${rows.length})` : f === 'gear' ? `Gear (${rows.filter((r) => r.kind === 'gear').length})` : `Clothing (${rows.filter((r) => r.kind === 'clothing').length})`}
-            </button>
-          ))}
-        </div>
+
+      <div className="kit-cards">
+        {CARDS.map((c) => (
+          <button key={c.id} type="button" className="kit-card" aria-pressed={f === c.id} onClick={() => setFilter(c.id as typeof filter)}>
+            <span className="between" style={{ width: '100%' }}><b>{c.title}</b><span className="num">{count(c.id)}</span></span>
+            <span className="small muted">{c.sub}</span>
+          </button>
+        ))}
       </div>
 
-      <form className="row" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <input aria-label="Item to buy" placeholder="Add something to buy" value={name} onChange={(e) => setName(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} />
-        <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as 'gear' | 'clothing')} style={{ width: 'auto' }}>
-          <option value="gear">Gear</option><option value="clothing">Clothing</option>
-        </select>
-        <button type="submit">Add</button>
-      </form>
-      {shown.length ? (
-        <div className="stack">{shown.map((r) => (
-          <Swipe key={r.id} label="Not needed" onDelete={() => notNeeded(r)}>
-            <ShopItem r={r} picks={picks?.get(r.key)} picksError={picksError} loaded={picks !== null} />
-          </Swipe>
-        ))}</div>
-      ) : (
-        <div className="empty"><h3>Nothing to buy</h3><p>Mark items as Missing or Replace on the Gear and Clothing pages and they show up here.</p></div>
-      )}
-
       <section className="panel">
-        <h2>Where the picks come from</h2>
+        <div className="between">
+          <h2>{CARDS.find((c) => c.id === f)!.title}</h2>
+          <span className="small muted">{count(f)} {count(f) === 1 ? 'item' : 'items'}</span>
+        </div>
+        {groups.length ? groups.map((g) => (
+          <div key={g.title} className="stack" style={{ gap: 0 }}>
+            <div className="label" style={{ marginTop: 6 }}>{g.title}</div>
+            <div className="list">
+              {g.rows.map((r) => (
+                <Swipe key={r.id} label="Not needed" onDelete={() => notNeeded(r)}>
+                  <ShopItem r={r} picks={picks?.get(r.key)} picksError={picksError} loaded={picks !== null} />
+                </Swipe>
+              ))}
+            </div>
+          </div>
+        )) : (
+          <div className="empty"><h3>Nothing to buy here</h3><p>Mark items as Missing or Replace on the Gear and Clothing pages, or add one below.</p></div>
+        )}
+        <form className="row" onSubmit={(e) => { e.preventDefault(); add() }}>
+          <input aria-label="Item to buy" placeholder="Add something to buy" value={name} onChange={(e) => setName(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} />
+          <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as 'gear' | 'clothing')} style={{ width: 'auto' }}>
+            <option value="gear">Gear</option><option value="clothing">Clothing</option>
+          </select>
+          <button type="submit">Add</button>
+        </form>
+      </section>
+
+      <details className="panel sources">
+        <summary><b>Where the picks come from</b></summary>
         <p className="small muted">Picks are for skiers in Europe: European tests come first, international tests fill the gaps, and brands that are hard to buy in Europe are left out. Each pick shows which sites rated it; picks without a site are well-known options no test covered.</p>
         {[true, false].map((eu) => (
           <div key={String(eu)} className="stack" style={{ gap: 0 }}>
@@ -129,7 +168,7 @@ export default function Shop() {
             </div>
           </div>
         ))}
-      </section>
+      </details>
     </>
   )
 }
@@ -151,25 +190,21 @@ function ShopItem({ r, picks: saved, picksError, loaded }: { r: Row; picks?: Pic
     toast(`${r.name} marked as bought`)
   }
   return (
-    <article className="shop-item">
-      <div className="between">
-        <div className="stack" style={{ gap: 4 }}>
-          <b>{r.name}{r.essential && <span className="ess">Essential</span>}</b>
-          <div className="chips">
-            <span className="tag">{r.kind === 'gear' ? 'Gear' : 'Clothing'}</span>
-            {r.purpose.map((p) => <span key={p} className="tag purpose">{p}</span>)}
-            <span className={`status st-${r.status}`}>{r.status === 'missing' ? 'Missing' : 'Replace'}</span>
-          </div>
-          {r.model && <span className="small muted">Current: {r.model}</span>}
-        </div>
-        <div className="row">
-          <button type="button" className={open ? '' : 'ghost'} onClick={() => { if (!open && !picks && loaded && asked.state === 'idle') research(); setOpen(!open) }} aria-expanded={open}>
-            {open ? 'Hide picks' : picks ? `Top ${picks.items.length} picks` : 'Top picks'}
-          </button>
-          <button type="button" className="quiet" onClick={bought}>Bought it</button>
+    <div className="item shop-row">
+      <div>
+        <div className="name">{r.name}{r.essential && <span className="ess">Essential</span>}</div>
+        <div className="sub">
+          <span className={`status st-${r.status}`}>{r.status === 'missing' ? 'Missing' : 'Replace'}</span>
+          {r.model ? ` Current: ${r.model}` : r.kind === 'clothing' && r.purpose.length ? ` For ${r.purpose.join(', ').toLowerCase()}` : ''}
         </div>
       </div>
-      {open && (
+      <div className="controls">
+        <button type="button" className={open ? 'shop-btn' : 'shop-btn ghost'} onClick={() => { if (!open && !picks && loaded && asked.state === 'idle') research(); setOpen(!open) }} aria-expanded={open}>
+          {open ? 'Hide' : 'Picks'}
+        </button>
+        <button type="button" className="shop-btn quiet" onClick={bought} aria-label={`Bought ${r.name}`}>✓ Bought</button>
+      </div>
+      {open && (<div style={{ gridColumn: '1 / -1' }}>{
         picks ? (
           <div className="stack">
             {picks.note && <p className="small warn">{picks.note}</p>}
@@ -210,8 +245,8 @@ function ShopItem({ r, picks: saved, picksError, loaded }: { r: Row; picks?: Pic
             )}
           </div>
         )
-      )}
-    </article>
+      }</div>)}
+    </div>
   )
 }
 
