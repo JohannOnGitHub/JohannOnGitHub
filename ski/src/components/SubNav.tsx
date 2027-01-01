@@ -1,4 +1,4 @@
-// Sub-tabs under a section's header: Kit (Gear, Clothing, Shopping, Care) and Log (Days, Valley).
+// Sub-tabs under a section's header: Kit (Gear, Clothing, Shopping, Care) and Log (Days, Masteries).
 export type SubItem = { id: string; label: string; count?: number | string }
 
 export function SubNav({ items, current, label }: { items: SubItem[]; current: string; label: string }) {
@@ -23,7 +23,7 @@ export const KIT_PAGES: SubItem[] = [
 ]
 export const LOG_PAGES: SubItem[] = [
   { id: 'log', label: 'Days' },
-  { id: 'valley', label: 'Valley of Achievements' },
+  { id: 'valley', label: 'Masteries' },
 ]
 export function tabOf(route: string): string {
   if (route.startsWith('trip-') || route.startsWith('plan-') || route === 'trips') return 'trips'

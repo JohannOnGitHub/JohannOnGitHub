@@ -690,8 +690,15 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 }
 
 /* ---------- Valley of Achievements ---------- */
-.valley-panel { gap: 10px; }
-.valley-art { width: 100%; height: auto; display: block; }
+.skier { justify-items: center; text-align: center; gap: 4px; }
+.radar { width: 100%; max-width: 420px; height: auto; display: block; }
+.radar-you { fill: var(--accent, #1f5fae); fill-opacity: 0.18; stroke: var(--accent, #1f5fae); stroke-width: 2; stroke-linejoin: round; }
+.tricks { width: 100%; border-collapse: collapse; }
+.tricks th, .tricks td { padding: 4px 2px; text-align: center; white-space: normal; }
+.tricks th:first-child, .tricks td:first-child { text-align: left; }
+.tricks td:first-child > * { display: block; }
+.trick-cell { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); color: #fff; font-weight: 800; display: inline-grid; place-items: center; }
+.trick-cell.on { background: var(--trail); border-color: var(--trail); }
 .valley-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .valley-card { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px; border-radius: 12px; background: var(--surface); color: var(--ink); border: 2px solid var(--line); font-weight: 500; }
 .valley-card > b { color: var(--trail); }
