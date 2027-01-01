@@ -692,10 +692,23 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 /* ---------- Valley of Achievements ---------- */
 .valley-panel { gap: 10px; }
 .valley-art { width: 100%; height: auto; display: block; }
-.valley-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.valley-trail-btn { display: grid; gap: 2px; justify-items: center; padding: 8px 4px; border-radius: 12px; background: var(--sunken); color: var(--ink); border: 2px solid transparent; font-size: 0.85rem; }
-.valley-trail-btn b { color: var(--trail); }
-.valley-trail-btn[aria-pressed='true'] { border-color: var(--trail); background: var(--surface); }
+.valley-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.valley-card { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px; border-radius: 12px; background: var(--surface); color: var(--ink); border: 2px solid var(--line); font-weight: 500; }
+.valley-card > b { color: var(--trail); }
+.valley-card-level { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.valley-card[aria-pressed='true'] { border-color: var(--trail); }
+.pips { display: flex; gap: 4px; margin: 4px 0; }
+.pips i { width: 18px; height: 6px; border-radius: 3px; background: var(--sunken); border: 1px solid var(--trail); }
+.pips i.on { background: var(--trail); }
+.levels { display: grid; gap: 8px; }
+.level { border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px; display: grid; }
+.level > .quiet { margin: 8px 0; justify-self: start; }
+.level-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 52px; padding: 4px 0; background: transparent; border: 0; color: var(--ink); font-weight: 500; }
+.level-no { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--trail); color: var(--trail); font-weight: 700; }
+.level-no.on { background: var(--trail); color: #fff; }
+.trail-entry { grid-template-columns: auto minmax(0, 1fr) auto; }
+.trail-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 720px) { .valley-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ach-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
 .ach-body { cursor: pointer; }
 .ach-dot { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 2.5px solid var(--trail); background: #fff; color: #fff; font-weight: 800; display: grid; place-items: center; }
