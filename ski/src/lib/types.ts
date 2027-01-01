@@ -6,7 +6,7 @@ export type SnowType = 'powder' | 'packed' | 'crud' | 'ice' | 'corn' | 'slush' |
 export type Visibility = 'bluebird' | 'mixed' | 'flat' | 'storm'
 
 /** have: owned and fine. missing: needed, not owned. upgrade: owned but should be replaced. na: not needed. unknown: not checked yet. */
-export type Status = 'have' | 'missing' | 'upgrade' | 'na' | 'unknown'
+export type Status = 'have' | 'missing' | 'ordered' | 'upgrade' | 'na' | 'unknown'
 
 /** Every stored record carries an id, a change time and an optional tombstone, so two devices can merge. */
 export type Rec = { id: string; updatedAt: number; deleted?: boolean }

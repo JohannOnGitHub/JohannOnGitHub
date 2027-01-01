@@ -172,6 +172,7 @@ textarea { min-height: 70px; resize: vertical; }
 .status { font: 600 0.72rem var(--f-body); padding: 3px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .st-have { color: var(--good); }
 .st-missing { color: var(--bad); }
+.st-ordered { color: var(--accent); }
 .st-upgrade { color: var(--warn); }
 .st-na { color: var(--muted); }
 .st-unknown { color: var(--muted); border-style: dashed; }
@@ -847,6 +848,8 @@ main > section, .mastery > * { min-width: 0; }
 /* Shopping list rows */
 .shop-row .sub .status { font-size: 0.72rem; padding: 1px 7px; }
 .shop-row .controls { display: flex; gap: 6px; align-items: center; }
+.shop-row .ess { white-space: nowrap; }
+@media (max-width: 560px) { .shop-row:has(.controls > :nth-child(3)) > .controls { grid-column: 1 / -1; justify-content: start; } }
 .shop-btn { padding: 7px 11px; min-height: 0; font-size: 0.82rem; }
 details.sources summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
 details.sources summary::after { content: '›'; font-size: 1.3rem; color: var(--muted); transition: transform 0.15s; }

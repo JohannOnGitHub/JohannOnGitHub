@@ -42,6 +42,7 @@ export default function Gear() {
         {(['allmountain', 'park', 'touring', 'shared'] as GearList[]).map((d) => {
           const c = coverage(gear.filter((g) => listOf(g) === d))
           const missing = gear.filter((g) => listOf(g) === d && g.essential && g.status === 'missing').length
+          const ordered = gear.filter((g) => listOf(g) === d && g.status === 'ordered').length
           const unknown = gear.filter((g) => listOf(g) === d && g.status === 'unknown').length
           return (
             <button key={d} type="button" className="kit-card" aria-pressed={tab === d} onClick={() => setTab(d)}>
@@ -53,7 +54,7 @@ export default function Gear() {
                 <i style={{ width: `${c.total ? (c.have / c.total) * 100 : 0}%`, background: 'var(--good)' }} />
               </span>
               <span className="small muted">
-                {missing ? `${missing} essential${missing === 1 ? '' : 's'} missing` : unknown ? `${unknown} not checked` : 'All set'}
+                {missing ? `${missing} essential${missing === 1 ? '' : 's'} missing` : ordered ? `${ordered} ordered` : unknown ? `${unknown} not checked` : 'All set'}
               </span>
             </button>
           )
