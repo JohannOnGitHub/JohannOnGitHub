@@ -1,21 +1,27 @@
-// Log → Masteries: five masteries (data/valley.ts), each with a level, a log and a list of everything
-// to do. Log an achievement, a measured result or a trick; the difficulty decides the points.
-import { useMemo, useState, type ReactNode } from 'react'
+// Log → Masteries, the game side of Ski Base. The map (#valley) is your mountain and skier, which grow
+// with your levels. Each mastery (#valley-<id>) is a set of lines to climb (data/lines.ts): tap a
+// step, say you did it, and everything below it unlocks. Rules and points are in data/valley.ts.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { LOG_PAGES, SubNav } from '../components/SubNav'
 import { Swipe } from '../components/Swipe'
 import { MediaStrip } from '../components/Media'
-import { fmtDate, Seg, toast, today } from '../components/ui'
+import { JACKETS, MountainWorld, PIECES, Skier, type Levels } from '../components/MountainWorld'
+import { Seg, fmtDate, toast, today } from '../components/ui'
+import { LINES, type Line, type Step } from '../data/lines'
 import { resortById, RESORTS } from '../data/resorts'
 import {
-  counted, DIFFICULTY, EMPTY_VALLEY, GRABS, LEVEL_NAMES, LEVELS, logStats, measured, MOVES, onTrail, points, rowsFor, skierType, SPOTS,
-  standing, TRAIL_IDS, TRAIL_TYPE, TRAILS, trickName, trickScore, type Measure, type Row,
+  ACHIEVEMENTS, DIFFICULTY, EMPTY_VALLEY, GRABS, LEVELS, logStats, measured, MOVES, onTrail, points, rankOf, rowsFor, SPOTS,
+  standing, stepState, TITLES, TRAIL_IDS, TRAIL_TYPE, TRAILS, trickName, trickScore, type Measure, type Row,
 } from '../data/valley'
 import { live, newId, upsert, useStore } from '../lib/store'
 import type { Level, Profile, SkiDay, Spot, Trail, Trick, Valley as V, ValleyDone } from '../lib/types'
 import { RecordsSection } from './Records'
 
 type SetV = (x: Partial<V>) => void
-type View = 'log' | 'tricks' | 'all'
+type Standing = ReturnType<typeof standing>
+/** Saves a change and plays the celebration. `id` is what was logged, so a memory can be added. */
+type Commit = (x: Partial<V>, title: string, id: string) => void
 const blank = (): ValleyDone => ({ date: today(), place: '', note: '', media: [] })
 const long = (d: string) => fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -29,113 +35,170 @@ function parseValue(s: string, unit: string): number | undefined {
 const fmtValue = (v: number, unit: string) =>
   unit === 'min' ? `${Math.floor(Math.round(v * 60) / 60)}:${String(Math.round(v * 60) % 60).padStart(2, '0')} min` : `${Math.round(v * 10) / 10}${unit === '°' || unit === '%' ? '' : ' '}${unit}`
 
-export default function Valley() {
+
+/* ---------- Steps ---------- */
+/** What a step is called, and how hard it is. */
+function stepInfo(s: Step, rows: Row[]): { title: string; short: string; how: string; level: Level; pts: number } {
+  const a = s.kind === 'ach' || s.kind === 'band' ? rows.find((r) => r.id === s.id) ?? ACHIEVEMENTS.find((x) => x.id === s.id)! : null
+  if (s.kind === 'band') {
+    const m = a!.measure!, l = (s.band + 1) as Level, v = fmtValue(m.bands[s.band], m.unit)
+    return { title: m.lower ? `Under ${v}` : v, short: v.replace(' min', '').replace(/ (km\/h|m\/h|nights|%)$/, ''), how: a!.how, level: l, pts: points(l) }
+  }
+  if (s.kind === 'trick') {
+    const t: Trick = { move: s.move, spot: s.where === 'butter' ? 'flat' : s.where === 'natural' ? 'nmedium' : 'medium' }
+    const name = MOVES.find((m) => m.id === s.move)!.name
+    return { title: trickName(t), short: /^\d+/.exec(name)?.[0] ?? '', how: '', ...trickScore(t) }
+  }
+  if (s.kind === 'grab') return { title: s.grab, short: '', how: `Hold a ${s.grab.toLowerCase()} grab and land it.`, level: 1, pts: 10 }
+  if (s.kind === 'spot') return { title: SPOTS[s.spot].name.replace('Park: ', '').replace(/^./, (x) => x.toUpperCase()), short: { small: 'S', medium: 'M', large: 'L', xl: 'XL' }[s.spot as 'small'] ?? '', how: 'Any trick counts.', ...trickScore({ move: '180', spot: s.spot }) }
+  return { title: a!.title, short: '', how: a!.how, level: a!.level ?? 1, pts: points(a!.level ?? 1) }
+}
+const stepKey = (s: Step) => JSON.stringify(s)
+type Node = { step: Step; key: string; line: Line; done: boolean; implied: boolean; info: ReturnType<typeof stepInfo>; row?: Row; mine: Row[] }
+function nodesOf(line: Line, rows: Row[], hidden: string[]): Node[] {
+  return line.steps
+    .filter((s) => !(s.kind === 'ach' && hidden.includes(s.id)))
+    .map((step) => ({ step, key: stepKey(step), line, info: stepInfo(step, rows), ...stepState(step, rows) }))
+}
+/** The step to aim for: after the highest one on a ladder, the easiest one left in a collection. */
+function nextNode(nodes: Node[], ladder: boolean): Node | undefined {
+  if (ladder) return nodes[nodes.reduce((n, x, i) => (x.done ? i : n), -1) + 1]
+  return nodes.filter((n) => !n.done).sort((a, b) => a.info.level - b.info.level)[0]
+}
+/** A mastery's lines, plus one for anything in the catalogue or your own that isn't on a line. */
+function linesOf(t: Trail, rows: Row[]): Line[] {
+  const on = new Set(LINES.flatMap((l) => l.steps.map((s) => ('id' in s ? s.id : ''))))
+  const rest = rows.filter((r) => r.trail === t && !r.trick && !r.old && !on.has(r.id))
+  return [...LINES.filter((l) => l.trail === t), ...(rest.length ? [{ id: 'more', trail: t, name: 'More', icon: '✨', ladder: false, steps: rest.map((r) => ({ kind: 'ach' as const, id: r.id })) }] : [])]
+}
+
+/* ---------- The page ---------- */
+type Party = { title: string; id: string; xp: number; unlocked: string[]; ups: { trail: Trail; level: Level }[]; rank?: string }
+
+export default function Valley({ open }: { open: string | null }) {
   const profiles = useStore((s) => s.profile)
   const p = useMemo(() => live(profiles)[0], [profiles])
   const daysAll = useStore((s) => s.days)
   const gearAll = useStore((s) => s.gear)
   const days = useMemo(() => live(daysAll), [daysAll])
   const gear = useMemo(() => live(gearAll), [gearAll])
-  const [trail, setTrail] = useState<Trail>('piste')
-  const [view, setView] = useState<View>('log')
+  const [party, setParty] = useState<Party | null>(null)
+  const [dress, setDress] = useState(false)
   if (!p) return null
   const v: V = { ...EMPTY_VALLEY, ...p.valley }
   const setV: SetV = (x) => upsert('profile', { ...p, valley: { ...v, ...x } })
-  const rows = rowsFor(v, logStats(days, p, gear))
-  const visible = rows.filter((r) => !v.hidden.includes(r.id))
-  const at = Object.fromEntries(TRAIL_IDS.map((t) => [t, standing(onTrail(visible, t))])) as Record<Trail, ReturnType<typeof standing>>
-  const levels = Object.fromEntries(TRAIL_IDS.map((t) => [t, at[t].level])) as Record<Trail, number>
+  const look = (w: V) => {
+    const rows = rowsFor(w, logStats(days, p, gear)), seen = rows.filter((r) => !w.hidden.includes(r.id))
+    const at = Object.fromEntries(TRAIL_IDS.map((t) => [t, standing(onTrail(seen, t))])) as Record<Trail, Standing>
+    const levels = Object.fromEntries(TRAIL_IDS.map((t) => [t, at[t].level])) as Levels
+    return { rows, at, levels, sum: TRAIL_IDS.reduce((n, t) => n + levels[t], 0), xp: TRAIL_IDS.reduce((n, t) => n + at[t].total, 0) }
+  }
+  const now = look(v)
+  const commit: Commit = (x, title, id) => {
+    const after = look({ ...v, ...x })
+    setV(x)
+    const had = new Set(now.rows.filter((r) => r.isDone).map((r) => r.id))
+    setParty({
+      title, id, xp: Math.max(0, after.xp - now.xp),
+      unlocked: after.rows.filter((r) => r.implied && !had.has(r.id)).map((r) => r.title),
+      ups: TRAIL_IDS.filter((t) => after.levels[t] > now.levels[t]).map((t) => ({ trail: t, level: after.levels[t] as Level })),
+      rank: rankOf(after.sum) !== rankOf(now.sum) ? rankOf(after.sum) : undefined,
+    })
+  }
+  const trail = TRAIL_IDS.find((t) => t === open)
+  const title = v.title && TRAIL_IDS.some((t) => TITLES[t].slice(0, now.levels[t]).includes(v.title!)) ? v.title : rankOf(now.sum)
+  const shared = { p, v, setV, commit, days, ...now }
 
   return (
     <>
-      <div className="head">
-        <div>
-          <div className="label">Your skiing</div>
-          <h1>Masteries</h1>
-          <p>Log what you've done. The harder it is, the further it takes you, from level 1 to 5 in each mastery.</p>
-        </div>
-      </div>
-      <SubNav label="Log" items={LOG_PAGES} current="valley" />
-
-      <section className="panel skier">
-        <Radar at={at} trail={trail} onTrail={setTrail} />
-        <b>{skierType(levels)}</b>
-      </section>
-
-      <div className="valley-cards" role="group" aria-label="Masteries">
-        {TRAIL_IDS.map((t) => {
-          const st = at[t]
-          return (
-            <button key={t} type="button" className="valley-card" aria-pressed={trail === t} onClick={() => { setTrail(t); if (view === 'tricks') setView('log') }} style={{ ['--trail' as string]: TRAILS[t].color }}>
-              <b>{TRAILS[t].name}</b>
-              <span className="valley-card-level">Level {st.level}</span>
-              <span className="small muted">{st.name}</span>
-              <Bar got={st.next ? st.got : 1} need={st.next ? st.need : 1} />
-              <span className="small muted">{st.next ? `${st.got}/${st.need} points` : 'Top level'}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <TrailPanel key={trail} p={p} v={v} setV={setV} rows={rows} days={days} trail={trail} view={view} setView={setView} />
-
-      <section className="panel">
-        <RecordsSection p={p} />
-      </section>
+      {trail
+        ? <MasteryPage key={trail} {...shared} trail={trail} />
+        : (
+          <>
+            <div className="head world-head"><div><h1>Masteries</h1></div></div>
+            <SubNav label="Log" items={LOG_PAGES} current="valley" />
+            <section className="world-card">
+              <MountainWorld levels={now.levels} jacket={v.jacket} onSkier={() => setDress(true)} label={`Your mountain. ${TRAIL_IDS.map((t) => `${TRAILS[t].name} level ${now.levels[t]}`).join(', ')}`} />
+              <button type="button" className="nameplate" onClick={() => setDress(true)}>
+                <b>{title}</b>
+                <span>{now.xp} XP · {now.sum}/25 levels</span>
+                <span className="nameplate-edit" aria-hidden="true">🎽</span>
+                <span className="sr">Change your title and jacket</span>
+              </button>
+            </section>
+            <Quests rows={now.rows} v={v} at={now.at} />
+            <div className="peaks">
+              {TRAIL_IDS.map((t) => {
+                const st = now.at[t]
+                return (
+                  <a key={t} className="peak" href={`#valley-${t}`} style={{ ['--trail' as string]: TRAILS[t].color }}>
+                    <Ring value={st.next ? st.got / st.need : 1}><span>{st.level}</span></Ring>
+                    <span className="peak-text"><b>{TRAILS[t].name}</b><span>{st.level ? TITLES[t][st.level - 1] : 'Start here'}</span></span>
+                    <span className="peak-next" aria-hidden="true">›</span>
+                  </a>
+                )
+              })}
+            </div>
+            <details className="panel"><summary>Records</summary><RecordsSection p={p} /></details>
+          </>
+        )}
+      {dress && <Wardrobe v={v} setV={setV} levels={now.levels} sum={now.sum} title={title} onClose={() => setDress(false)} />}
+      {party && <Celebration x={party} levels={now.levels} jacket={v.jacket} v={v} setV={setV} onClose={() => setParty(null)} />}
     </>
   )
 }
 
-/** Your skier profile: one spoke per mastery, further out is a higher level. */
-function Radar({ at, trail, onTrail }: { at: Record<Trail, ReturnType<typeof standing>>; trail: Trail; onTrail: (t: Trail) => void }) {
-  const cx = 160, cy = 118, R = 84
-  const pt = (i: number, r: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / TRAIL_IDS.length; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }
-  const poly = (r: (i: number) => number) => TRAIL_IDS.map((_, i) => pt(i, r(i)).map((n) => n.toFixed(1)).join(',')).join(' ')
-  const value = (t: Trail) => Math.min(5, at[t].level + (at[t].need ? at[t].got / at[t].need : 0))
+function Ring({ value, children }: { value: number; children: ReactNode }) {
+  const c = 2 * Math.PI * 25
   return (
-    <svg className="radar" viewBox="0 0 320 228" role="img" aria-label={`Levels: ${TRAIL_IDS.map((t) => `${TRAILS[t].name} ${at[t].level}`).join(', ')}`}>
-      {LEVELS.map((l) => <polygon key={l} points={poly(() => (R * l) / 5)} fill="none" stroke="var(--line)" />)}
-      {TRAIL_IDS.map((t, i) => { const [x, y] = pt(i, R); return <line key={t} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--line)" /> })}
-      <polygon points={poly((i) => Math.max(2, (R * value(TRAIL_IDS[i])) / 5))} className="radar-you" />
-      {TRAIL_IDS.map((t, i) => {
-        const [x, y] = pt(i, Math.max(2, (R * value(t)) / 5)), [lx, ly] = pt(i, R + 15)
-        return (
-          <g key={t} onClick={() => onTrail(t)} style={{ cursor: 'pointer' }}>
-            <circle cx={x} cy={y} r={trail === t ? 6 : 4.5} fill={TRAILS[t].color} />
-            <text x={lx} y={ly + 4} textAnchor={lx > cx + 5 ? 'start' : lx < cx - 5 ? 'end' : 'middle'} fontSize="13" fontWeight="700" fill={TRAILS[t].color}>{TRAILS[t].name}</text>
-          </g>
-        )
-      })}
-    </svg>
+    <span className="ring">
+      <svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="25" className="ring-bg" /><circle cx="30" cy="30" r="25" className="ring-on" strokeDasharray={`${c * Math.min(1, value)} ${c}`} transform="rotate(-90 30 30)" /></svg>
+      {children}
+    </span>
   )
 }
 
-function Bar({ got, need }: { got: number; need: number }) {
-  return <span className="ach-bar" aria-hidden="true"><i style={{ width: `${need ? Math.min(100, (got / need) * 100) : 0}%` }} /></span>
+/** One thing to go for in each mastery. */
+function Quests({ rows, v, at }: { rows: Row[]; v: V; at: Record<Trail, Standing> }) {
+  const picks = TRAIL_IDS.flatMap((t) => {
+    const goal = at[t].next ?? 5
+    const all = linesOf(t, rows).map((l) => nextNode(nodesOf(l, rows, v.hidden), l.ladder)).filter((n): n is Node => !!n && !n.row?.auto)
+    const best = all.sort((a, b) => Math.abs(a.info.level - goal) - Math.abs(b.info.level - goal))[0]
+    return best ? [best] : []
+  })
+  return (
+    <section>
+      <h2 className="world-h">Next up for you</h2>
+      <div className="quests">
+        {picks.map((n) => (
+          <a key={n.key} className="quest" href={`#valley-${n.line.trail}`} onClick={() => { jumpTo = { line: n.line.id, key: n.key } }} style={{ ['--trail' as string]: TRAILS[n.line.trail].color }}>
+            <span className="quest-ico" aria-hidden="true">{n.line.icon}</span>
+            <b>{n.info.title}</b>
+            <span>{n.line.name}</span>
+            <span className="xp">+{n.info.pts} XP</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )
 }
-const Diff = ({ r }: { r: Pick<Row, 'level' | 'pts' | 'measure' | 'isDone'> }) =>
-  r.measure && !r.isDone ? <span className="tag">{r.level ? `From ${points(r.level)} pts` : 'Measured'}</span>
-    : r.level ? <span className="tag">{DIFFICULTY[r.level]} · {r.pts} pts</span> : null
+/** A quest opens its step: read once by the mastery page. */
+let jumpTo: { line: string; key: string } | null = null
 
-/** Saves a change and says what it earned: points, and a level-up if there was one. */
-function celebrate(before: Row[], after: Row[], title: string, trails: Trail[]) {
-  for (const t of trails) {
-    const a = standing(onTrail(before, t)), b = standing(onTrail(after, t))
-    if (b.level > a.level) return toast(`🏆 ${TRAILS[t].name} level ${b.level}: ${LEVEL_NAMES[b.level as Level]}!`)
-  }
-  const sum = (x: Row[]) => counted(onTrail(x, trails[0])).reduce((n, r) => n + r.pts, 0)
-  const won = sum(after) - sum(before)
-  toast(won > 0 ? `🏆 ${title} · +${won} points` : `${title} logged`)
-}
-
-type PanelProps = { p: Profile; v: V; setV: SetV; rows: Row[]; days: SkiDay[]; trail: Trail; view: View; setView: (x: View) => void }
-function TrailPanel({ p, v, setV, rows, days, trail, view, setView }: PanelProps) {
-  const all = onTrail(rows, trail)
-  const visible = rows.filter((r) => !v.hidden.includes(r.id))
-  const shown = onTrail(visible, trail)
-  const st = standing(shown)
-  const hasTricks = trail === 'freestyle' || trail === 'freeride'
-  const [trick, setTrick] = useState<Trick | null>(null)
+/* ---------- One mastery ---------- */
+type PageProps = { p: Profile; v: V; setV: SetV; commit: Commit; rows: Row[]; days: SkiDay[]; at: Record<Trail, Standing>; levels: Levels; trail: Trail }
+function MasteryPage({ p, v, setV, commit, rows, days, at, levels, trail }: PageProps) {
+  const lines = linesOf(trail, rows)
+  const [from] = useState(() => { const j = jumpTo; jumpTo = null; return j })
+  const [lineId, setLine] = useState(from?.line ?? lines[0].id)
+  const [picked, setPicked] = useState<string | null>(from?.key ?? null)
+  const [view, setView] = useState<'climb' | 'log'>('climb')
+  const [find, setFind] = useState(false)
+  const line = lines.find((l) => l.id === lineId) ?? lines[0]
+  const nodes = nodesOf(line, rows, v.hidden)
+  const st = at[trail]
+  const shown = onTrail(rows, trail).filter((r) => !v.hidden.includes(r.id))
+  const node = nodes.find((n) => n.key === picked)
   const undo = () => upsert('profile', { ...p, valley: v })
   const remove = (r: Row) => {
     if (r.logged) { setV({ tricks: (v.tricks ?? []).filter((t) => t.id !== r.id) }); toast(`${r.title} deleted`, undo) }
@@ -144,58 +207,238 @@ function TrailPanel({ p, v, setV, rows, days, trail, view, setView }: PanelProps
       setV({ custom: v.custom.filter((c) => c.id !== r.id), done }); toast(`${r.title} deleted`, undo)
     } else { setV({ hidden: [...v.hidden, r.id] }); toast(`${r.title} hidden`, undo) }
   }
-  const cheer = (after: Row[], title: string, trails: Trail[] = [trail]) => celebrate(visible, after, title, trails)
   const row = (r: Row) => (
     <Swipe key={r.id} label={r.custom || r.logged ? 'Delete' : 'Hide'} onDelete={() => remove(r)}>
-      <AchRow r={r} v={v} setV={setV} onRemove={() => remove(r)} onDone={() => cheer(visible.map((x) => (x.id === r.id ? { ...x, isDone: true, pts: x.pts || points(x.level) } : x)), r.title, r.trails)} />
+      <AchRow r={r} v={v} setV={setV} onRemove={() => remove(r)} onDone={() => {}} />
     </Swipe>
   )
-  const saveTrick = (t: Trick, d: ValleyDone) => {
-    const rec = { ...d, ...t, id: newId('tr') }
-    setV({ tricks: [...(v.tricks ?? []), rec] })
-    const s = trickScore(t), trails: Trail[] = SPOTS[t.spot ?? 'medium'].natural ? [trail, trail === 'freeride' ? 'freestyle' : 'freeride'] : ['freestyle']
-    cheer([...visible, { id: rec.id, trail: 'freestyle', trails, title: trickName(t), how: '', trick: t, logged: true, autoDone: false, isDone: true, done: rec, ...s }], trickName(t), trails)
-    setTrick(null)
-  }
-  const newTrick = (x: Partial<Trick> = {}): Trick => ({ move: '180', spot: trail === 'freeride' ? 'nmedium' : 'medium', ...x })
+  const hidden = onTrail(rows, trail).filter((r) => v.hidden.includes(r.id))
   return (
-    <section className="panel" aria-label={TRAILS[trail].name} style={{ ['--trail' as string]: TRAILS[trail].color }}>
-      <div>
-        <h2 style={{ color: TRAILS[trail].color }}>{TRAILS[trail].name}</h2>
-        <span className="small muted">{TRAILS[trail].blurb}</span>
-      </div>
-      {st.next ? (
+    <div className="mastery" style={{ ['--trail' as string]: TRAILS[trail].color }}>
+      <div className="mastery-top">
+        <a className="mastery-back" href="#valley" aria-label="Back to your mountain">‹</a>
         <div>
-          <div className="between"><b>Next: level {st.next}, {LEVEL_NAMES[st.next]}</b><span className="small num">{st.got}/{st.need}</span></div>
-          <Bar got={st.got} need={st.need} />
-          <span className="small muted">
-            {st.next === 1 ? 'Everything you log counts.' : st.next === 5 ? 'Only extreme things count towards this level.' : `${DIFFICULTY[st.next]} and harder things count.`}
-            {st.next < 5 && ` One ${DIFFICULTY[(st.next + 1) as Level].toLowerCase()} skill takes you straight there.`}
-          </span>
+          <h1>{TRAILS[trail].name}</h1>
+          <span>{st.level ? `${TITLES[trail][st.level - 1]} · level ${st.level}` : 'Level 0'}</span>
         </div>
-      ) : <b>Level 5, Legend: you've reached the top.</b>}
+        <svg className="mastery-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg>
+        <div className="mastery-bar">
+          <Bar got={st.next ? st.got : 1} need={st.next ? st.need : 1} />
+          <span>{st.next ? `${st.got}/${st.need} XP to become ${TITLES[trail][st.next - 1]}` : 'Top of the mountain!'}</span>
+        </div>
+      </div>
 
-      {trick
-        ? <TrickForm start={trick} onSave={saveTrick} onCancel={() => setTrick(null)} />
-        : <LogIt v={v} setV={setV} rows={shown} trail={trail} next={st.next ?? 5} cheer={cheer} extra={hasTricks && <button type="button" onClick={() => setTrick(newTrick())}>+ Log a trick</button>} />}
+      <div className="line-tabs" role="group" aria-label="Lines">
+        {lines.map((l) => {
+          const ns = nodesOf(l, rows, v.hidden), k = ns.filter((n) => n.done).length
+          return (
+            <button key={l.id} type="button" aria-pressed={view === 'climb' && l.id === line.id} onClick={() => { setLine(l.id); setView('climb') }}>
+              <Ring value={ns.length ? k / ns.length : 0}><span aria-hidden="true">{l.icon}</span></Ring>
+              <b>{l.name}</b><span className="small">{k}/{ns.length}</span>
+            </button>
+          )
+        })}
+      </div>
 
-      <Seg label="Show" options={(hasTricks ? { log: 'Your log', tricks: 'Tricks', all: 'To do' } : { log: 'Your log', all: 'To do' }) as Record<View, string>} value={view} onChange={setView} />
-      {view === 'log' && <TrailLog rows={shown} days={days} trail={trail} row={row} />}
-      {view === 'tricks' && <TrickTable rows={rows} trail={trail} onPick={(x) => { setTrick(newTrick(x)); requestAnimationFrame(() => document.getElementById('trick-form')?.scrollIntoView({ block: 'center' })) }} />}
-      {view === 'all' && <TrailAll v={v} setV={setV} shown={shown.filter((r) => !r.trick)} hidden={all.filter((r) => v.hidden.includes(r.id))} next={st.next ?? 5} row={row} />}
+      <div className="between">
+        <Seg label="Show" options={{ climb: 'Climb', log: 'Journal' }} value={view} onChange={setView} />
+        <button type="button" className="quiet" aria-expanded={find} onClick={() => setFind(!find)}>🔍 Find</button>
+      </div>
+      {find && <LogIt v={v} setV={setV} rows={shown} trail={trail} next={st.next ?? 5} commit={commit} onClose={() => setFind(false)} />}
+
+      {view === 'climb'
+        ? line.ladder
+          ? <Climb key={line.id} line={line} nodes={nodes} onPick={setPicked} levels={levels} jacket={v.jacket} />
+          : <Badges line={line} nodes={nodes} onPick={setPicked} />
+        : (
+          <section className="panel">
+            <TrailLog rows={shown} days={days} trail={trail} row={row} />
+            {hidden.length > 0 && <p className="small muted">Hidden: {hidden.map((r, i) => <span key={r.id}>{i ? ', ' : ''}{r.title} <button type="button" className="link" onClick={() => setV({ hidden: v.hidden.filter((x) => x !== r.id) })}>show</button></span>)}</p>}
+          </section>
+        )}
       <HowItWorks />
+      {node && <StepSheet key={node.key} n={node} v={v} setV={setV} commit={commit} onClose={() => setPicked(null)} />}
+    </div>
+  )
+}
+
+const SWAY = [0, 62, 88, 40, -40, -88, -62]
+/** A ladder as a winding trail: start at the bottom, summit at the top, your skier where you are. */
+function Climb({ line, nodes, onPick, levels, jacket }: { line: Line; nodes: Node[]; onPick: (k: string) => void; levels: Levels; jacket?: string }) {
+  const here = nodes.reduce((n, x, i) => (x.done ? i : n), -1)
+  const H = 112, top = 108, n = nodes.length, height = top + n * H + 66
+  const at = (i: number) => ({ x: 180 + SWAY[(i + 1) % SWAY.length], y: top + (n - 1 - i) * H + 46 })
+  const start = { x: 180, y: height - 30 }
+  const pts = [start, ...nodes.map((_, i) => at(i)), { x: 180, y: 70 }]
+  const path = (to: number) => pts.slice(0, to + 1).map((q, i, a) => (i ? `C${a[i - 1].x} ${a[i - 1].y - 52} ${q.x} ${q.y + 52} ${q.x} ${q.y}` : `M${q.x} ${q.y}`)).join(' ')
+  const you = here < 0 ? start : at(here)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.querySelector('.next, .step:last-of-type')?.scrollIntoView({ block: 'center' }) }, [])
+  const all = here === n - 1
+  return (
+    <section className="climb" ref={box} style={{ height }} aria-label={`${line.name}: ${here + 1} of ${n}`}>
+      <svg className="climb-art" viewBox={`0 0 360 ${height}`} aria-hidden="true">
+        <path d={`M0 ${height} V190 L70 128 L112 160 L180 26 L244 150 L292 118 L360 184 V${height} Z`} className="climb-hill" />
+        <path d="M180 26 L212 88 L196 80 L182 94 L166 80 L148 88 Z" fill="#fff" />
+        <path d={path(pts.length - 1)} className="trail-off" />
+        {here >= 0 && <path d={path(all ? pts.length - 1 : here + 1)} className="trail-on" />}
+        <path d="M180 26 V-2" stroke="#3a4a5c" strokeWidth="3" /><path d="M180 0 L204 8 L180 17 Z" fill={all ? '#f2b705' : '#c3d0dc'} />
+      </svg>
+      {nodes.map((x, i) => {
+        const q = at(i), next = i === here + 1, side = q.x > 180 ? 'left' : 'right'
+        return (
+          <button key={x.key} type="button" className={`step ${x.done ? 'done' : next ? 'next' : 'far'} ${side}`} style={{ left: `${(q.x / 360) * 100}%`, top: q.y }} onClick={() => onPick(x.key)} aria-label={`${x.info.title}: ${x.done ? 'done' : next ? 'next step' : 'not done yet, tap to jump here'}`}>
+            <span className="step-dot">{x.info.short || (x.done ? '✓' : i + 1)}{x.done && <i aria-hidden="true">★</i>}</span>
+            <span className="step-name"><b>{x.info.title}</b>{next && <em>Next · +{x.info.pts} XP</em>}{x.implied && <em>Unlocked</em>}</span>
+          </button>
+        )
+      })}
+      <svg className={`climb-skier ${you.x > 180 ? 'r' : 'l'}`} viewBox="-36 -96 72 104" aria-hidden="true" style={{ left: `${((you.x + (here < 0 ? 0 : you.x > 180 ? 62 : -62)) / 360) * 100}%`, top: you.y + 26 }}><Skier levels={levels} jacket={jacket} /></svg>
     </section>
   )
 }
 
+/** A collection: badges in any order. */
+function Badges({ line, nodes, onPick }: { line: Line; nodes: Node[]; onPick: (k: string) => void }) {
+  return (
+    <section className="badges" aria-label={line.name}>
+      {nodes.map((n) => (
+        <button key={n.key} type="button" className={n.done ? 'done' : ''} onClick={() => onPick(n.key)} aria-label={`${n.info.title}: ${n.done ? 'collected' : 'not yet'}`}>
+          <span className={`medal l${n.info.level}`}>{line.icon}</span>
+          <b>{n.info.title}</b>
+          {!n.done && <span className="xp">+{n.info.pts}</span>}
+        </button>
+      ))}
+    </section>
+  )
+}
+
+function Sheet({ children, onClose, label, className = '' }: { children: ReactNode; onClose: () => void; label: string; className?: string }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  })
+  // On the body, so the sheet sits above the tab bar.
+  return createPortal(<div className="sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}><div className={`sheet game-sheet ${className}`} role="dialog" aria-modal="true" aria-label={label}>{children}</div></div>, document.body)
+}
+
+/** Tap a step: what it is, then one big button. Details come after. */
+function StepSheet({ n, v, setV, commit, onClose }: { n: Node; v: V; setV: SetV; commit: Commit; onClose: () => void }) {
+  const { step: s, info, row, done, implied } = n
+  const butter = s.kind === 'trick' && s.where === 'butter', wild = s.kind === 'trick' && s.where === 'natural'
+  const isTrick = s.kind === 'trick' || s.kind === 'grab' || s.kind === 'spot'
+  const [t, setT] = useState<Trick>({ move: s.kind === 'trick' ? s.move : s.kind === 'grab' ? 'straight' : '180', grab: s.kind === 'grab' ? s.grab : undefined, spot: s.kind === 'spot' ? s.spot : butter ? 'flat' : wild ? 'nmedium' : 'medium' })
+  const [text, setText] = useState('')
+  const [again, setAgain] = useState(false)
+  const m = row?.measure ?? (s.kind === 'band' ? ACHIEVEMENTS.find((a) => a.id === s.id)?.measure : undefined)
+  const val = m && text ? parseValue(text, m.unit) : undefined
+  const bad = !!m && !!text && (val == null || measured(m, val) == null)
+  const score = isTrick ? trickScore(t) : val != null && !bad ? { level: measured(m!, val)!, pts: points(measured(m!, val)!) } : info
+  const own = s.kind !== 'grab' && s.kind !== 'spot' && !isTrick && !implied && row?.done ? row.done : null
+  const save = () => {
+    const d = { ...blank(), media: [] }
+    onClose()
+    if (isTrick) { const rec = { ...d, ...t, id: newId('tr') }; return commit({ tricks: [...(v.tricks ?? []), rec] }, trickName(t), rec.id) }
+    if (!('id' in s)) return
+    const value = val ?? (s.kind === 'band' ? m!.bands[s.band] : undefined)
+    const old = v.done[s.id], best = old?.value ?? (old && m ? m.legacy : undefined)
+    if (old && value != null && best != null && !(m!.lower ? value < best : value > best)) {
+      setV({ done: { ...v.done, [s.id]: { ...old, past: [...(old.past ?? []), { date: d.date, value }] } } })
+      return toast(`Logged. Your best is still ${fmtValue(best, m!.unit)}`)
+    }
+    const past = [...(old?.past ?? []), ...(old && best != null ? [{ date: old.date, value: best }] : [])]
+    commit({ done: { ...v.done, [s.id]: { ...d, ...(value != null ? { value } : {}), ...(past.length ? { past } : {}) } } }, s.kind === 'band' || value != null ? `${n.line.name === row?.title ? '' : `${row?.title}: `}${fmtValue(value!, m!.unit)}` : info.title, s.id)
+  }
+  const chips = <T extends string>(list: [T, string][], on: T | undefined, pick: (x: T) => void, label: string) => (
+    <div className="pick" role="group" aria-label={label}>{list.map(([id, name]) => <button key={id} type="button" aria-pressed={on === id} onClick={() => pick(id)}>{name}</button>)}</div>
+  )
+  const ask = !done || again || implied
+  return (
+    <Sheet onClose={onClose} label={info.title}>
+      <div className="sheet-hero" style={{ ['--trail' as string]: TRAILS[n.line.trail].color }}>
+        <span className={`medal big l${score.level}`}>{info.short && !isTrick ? n.line.icon : info.short || n.line.icon}</span>
+        <h2>{isTrick && ask ? trickName(t) : info.title}</h2>
+        {(info.how || s.kind === 'band') && <p>{s.kind === 'band' && m ? `${row?.title}. ` : ''}{info.how}</p>}
+        {implied && <p><b>Unlocked because you've done something harder.</b></p>}
+      </div>
+      {ask && (s.kind === 'grab') && chips(MOVES.filter((x) => !['double', '1080', 'cork900'].includes(x.id)).map((x) => [x.id, x.name]), t.move, (move) => setT({ ...t, move }), 'Trick')}
+      {ask && s.kind === 'spot' && chips(MOVES.filter((x) => x.id !== 'straight').map((x) => [x.id, x.name]), t.move, (move) => setT({ ...t, move }), 'Trick')}
+      {ask && s.kind === 'trick' && !butter && chips((wild ? [['nsmall', 'Small, soft'], ['nmedium', 'Medium'], ['nlarge', 'Cliff or booter']] : [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['xl', 'Big air'], ['nmedium', 'Off-piste']]) as [Spot, string][], t.spot, (spot) => setT({ ...t, spot }), 'Size of jump')}
+      {ask && s.kind === 'trick' && !butter && chips([['', 'No grab'], ...GRABS.filter((g) => g !== 'Other').map((g) => [g, g] as [string, string])], t.grab ?? '', (g) => setT({ ...t, grab: g || undefined }), 'Grab')}
+      {ask && isTrick && <div className="pick"><button type="button" aria-pressed={!!t.switch} onClick={() => setT({ ...t, switch: !t.switch })}>Switch</button><button type="button" aria-pressed={!!t.off} onClick={() => setT({ ...t, off: !t.off })}>Weak side</button></div>}
+      {ask && m && <details open={!!text || again}><summary className="small">{row?.id.startsWith('p-run-') ? 'Add your time' : 'Add your exact result'}</summary><ValueField id="step-v" m={m} text={text} onText={setText} /></details>}
+      {row?.value != null && m && <p className="center small">Your best: <b>{fmtValue(row.value, m.unit)}</b></p>}
+      {row?.auto && !done && <p className="center small">This fills itself from your ski log{row.progress ? `: ${row.progress}` : ''}. Did it before Ski Base? Tap the button.</p>}
+      {own && !again && <Memory id={row!.id} v={v} setV={setV} />}
+      {ask
+        ? <button type="button" className="big-btn" disabled={bad} onClick={save}>{isTrick ? 'I landed it!' : 'I did it!'} <span>+{score.pts} XP</span></button>
+        : <button type="button" className="big-btn soft" onClick={() => setAgain(true)} hidden={!isTrick && !m}>{isTrick ? 'Landed another one' : 'New result'}</button>}
+      {own && !again && <button type="button" className="link" onClick={() => { const d = { ...v.done }; delete d[row!.id]; setV({ done: d }); toast(`${info.title} removed`, () => setV({ done: v.done })); onClose() }}>I didn't do this</button>}
+      <button type="button" className="quiet" onClick={onClose}>Close</button>
+    </Sheet>
+  )
+}
+
+/** Date, place, comment and media of something you've logged. Saves as you go. */
+function Memory({ id, v, setV }: { id: string; v: V; setV: SetV }) {
+  const trick = (v.tricks ?? []).find((t) => t.id === id), d = trick ?? v.done[id]
+  if (!d) return null
+  return <Details d={d} setD={(f) => { const x = f(d); setV(trick ? { tricks: v.tricks!.map((t) => (t.id === id ? { ...trick, ...x } : t)) } : { done: { ...v.done, [id]: x } }) }} />
+}
+
+const CONFETTI = Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100, delay: (i % 7) * 0.09, color: ['#f2b705', '#e2483d', '#2a7fd4', '#3ecfb2', '#ef5da8'][i % 5], turn: (i * 53) % 360 }))
+function Celebration({ x, levels, jacket, v, setV, onClose }: { x: Party; levels: Levels; jacket?: string; v: V; setV: SetV; onClose: () => void }) {
+  const [memory, setMemory] = useState(false)
+  const up = x.ups[0]
+  return (
+    <Sheet onClose={onClose} label="Well done" className={`party${up ? ' levelled' : ''}`}>
+      {!memory && <div className="confetti" aria-hidden="true">{CONFETTI.map((c, i) => <i key={i} style={{ left: `${c.left}%`, background: c.color, animationDelay: `${c.delay}s`, rotate: `${c.turn}deg` }} />)}</div>}
+      {memory ? <><h2>Add a memory</h2><Memory id={x.id} v={v} setV={setV} /></> : (
+        <div className="center party-in">
+          {up
+            ? <><MountainWorld levels={levels} jacket={jacket} label="Your mountain" /><span className="party-tag" style={{ background: TRAILS[up.trail].color }}>{TRAILS[up.trail].name} level {up.level}</span><h2>{TITLES[up.trail][up.level - 1]}</h2><p>New on your mountain: <b>{PIECES[up.trail][up.level - 1].name}</b></p></>
+            : <><svg className="party-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={jacket} /></svg><h2>{x.title}!</h2></>}
+          {x.ups.slice(1).map((u) => <p key={u.trail}>Also: <b>{TITLES[u.trail][u.level - 1]}</b>, {TRAILS[u.trail].name.toLowerCase()} level {u.level}</p>)}
+          {x.xp > 0 && <span className="xp huge">+{x.xp} XP</span>}
+          {x.unlocked.length > 0 && <div><p><b>Unlocked on the way</b></p><div className="unlocked">{x.unlocked.map((u, i) => <span key={u} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>★ {u}</span>)}</div></div>}
+          {x.rank && <p>You're now a <b>{x.rank}</b></p>}
+        </div>
+      )}
+      <button type="button" className="big-btn" onClick={onClose}>{memory ? 'Save' : 'Keep climbing'}</button>
+      {!memory && <button type="button" className="quiet" onClick={() => setMemory(true)}>📷 Add a memory</button>}
+    </Sheet>
+  )
+}
+
+function Wardrobe({ v, setV, levels, sum, title, onClose }: { v: V; setV: SetV; levels: Levels; sum: number; title: string; onClose: () => void }) {
+  const titles = [rankOf(sum), ...TRAIL_IDS.flatMap((t) => TITLES[t].slice(0, levels[t]).reverse())]
+  return (
+    <Sheet onClose={onClose} label="Your skier">
+      <div className="center"><svg className="party-skier" viewBox="-36 -96 72 104" aria-hidden="true"><Skier levels={levels} jacket={v.jacket} /></svg><h2>{title}</h2></div>
+      <span className="label">Jacket</span>
+      <div className="jackets">{JACKETS.map((j) => <button key={j.id} type="button" disabled={sum < j.from} aria-pressed={(v.jacket ?? 'red') === j.id} aria-label={sum < j.from ? `${j.name}, unlocks at ${j.from} levels` : j.name} onClick={() => setV({ jacket: j.id })} style={{ background: j.color }}>{sum < j.from ? <span>🔒 {j.from}</span> : ''}</button>)}</div>
+      <span className="label">Your titles</span>
+      <div className="pick wrap">{titles.map((x, i) => <button key={x} type="button" aria-pressed={title === x} onClick={() => setV({ title: i ? x : undefined })}>{x}</button>)}</div>
+      <p className="small muted">Each mastery gives your skier new gear: a race bib, backpack, helmet, rope and tool belt.</p>
+      <button type="button" className="big-btn" onClick={onClose}>Done</button>
+    </Sheet>
+  )
+}
+
+function Bar({ got, need }: { got: number; need: number }) {
+  return <span className="ach-bar" aria-hidden="true"><i style={{ width: `${need ? Math.min(100, (got / need) * 100) : 0}%` }} /></span>
+}
+const Diff = ({ r }: { r: Pick<Row, 'level' | 'pts' | 'measure' | 'isDone'> }) =>
+  r.measure && !r.isDone ? <span className="tag">{r.level ? `From ${points(r.level)} XP` : 'Your result'}</span>
+    : r.level ? <span className="tag">{DIFFICULTY[r.level]} · {r.pts} XP</span> : null
+
 const HowItWorks = () => (
   <details className="small">
-    <summary>How points and levels work</summary>
-    <p><b>Points.</b> Easy 10, moderate 20, hard 30, expert 40, extreme 50. With a measured result, such as a time or a height, your result decides the difficulty.</p>
-    <p><b>Levels.</b> Levels 1 to 5 need 50, 100, 150, 200 and 250 points. Only things at least as hard as the level count, so easy things alone stop at level 1.</p>
-    <p><b>Shortcut.</b> One expert skill puts you straight at level 3, one hard skill at level 2. You don't have to log the easy things first. Experience (ski days, places, courses, top speed) and your own achievements give points but no shortcut.</p>
-    <p><b>Tricks.</b> A grab, switch, your weak side and a bigger jump add points; a small jump or a soft landing takes some away. A new variation of a trick you have gives half. Tricks off-piste count for both freestyle and freeride.</p>
-    <p>The bands and times are Ski Base's own estimates, not an official scale.</p>
+    <summary>How levels work</summary>
+    <p>Harder steps give more XP: easy 10, up to 50 for extreme. Only steps at least as hard as a level count towards it, so easy ones alone stop at level 1.</p>
+    <p>Jump in anywhere. A hard skill takes you straight up, and on a climb it unlocks everything below it. Ski days, courses, top speed and your own achievements give XP but don't skip levels.</p>
+    <p>Bigger jumps, grabs, switch and your weak side add XP. Off-piste tricks count for freestyle and freeride. The scale is Ski Base's own estimate.</p>
   </details>
 )
 
@@ -221,16 +464,16 @@ function ValueField({ id, m, text, onText }: { id: string; m: Measure; text: str
       <label className="label" htmlFor={id}>{m.label} ({m.unit})</label>
       <input id={id} inputMode={m.unit === 'min' ? 'text' : 'decimal'} autoComplete="off" placeholder={m.unit === 'min' ? 'e.g. 25:30' : ''} value={text} onChange={(e) => onText(e.target.value)} />
       <span className="small muted">
-        {text && val == null ? 'Enter a number.' : l ? `That's ${DIFFICULTY[l].toLowerCase()}: ${points(l)} points.` : val != null ? 'Not on the scale yet.' : `${m.lower ? 'Under' : 'From'} ${LEVELS.filter((x) => x >= (m.min ?? 1) && (m.lower || m.bands[x - 1] > 0)).map((x) => `${fmtValue(m.bands[x - 1], m.unit)} ${DIFFICULTY[x].toLowerCase()}`).join(', ')}.`}
+        {text && val == null ? 'Enter a number.' : l ? `That's ${DIFFICULTY[l].toLowerCase()}: ${points(l)} XP.` : val != null ? 'Not on the scale yet.' : `${m.lower ? 'Under' : 'From'} ${LEVELS.filter((x) => x >= (m.min ?? 1) && (m.lower || m.bands[x - 1] > 0)).map((x) => `${fmtValue(m.bands[x - 1], m.unit)} ${DIFFICULTY[x].toLowerCase()}`).join(', ')}.`}
       </span>
     </div>
   )
 }
 
 /** Log something: search the catalogue, read what it takes, then add your result and the details. */
-function LogIt({ v, setV, rows, trail, next, cheer, extra }: { v: V; setV: SetV; rows: Row[]; trail: Trail; next: Level; cheer: (after: Row[], title: string) => void; extra?: ReactNode }) {
+function LogIt({ v, setV, rows, trail, next, commit, onClose }: { v: V; setV: SetV; rows: Row[]; trail: Trail; next: Level; commit: Commit; onClose: () => void }) {
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [pick, setPick] = useState<{ row?: Row; title: string } | null>(null)
   const [level, setLevel] = useState<Level>(next)
   const [text, setText] = useState('')
@@ -241,7 +484,7 @@ function LogIt({ v, setV, rows, trail, next, cheer, extra }: { v: V; setV: SetV;
     .filter((r) => words.every((w) => `${r.title} ${r.how} ${r.level ? DIFFICULTY[r.level] : ''}`.toLowerCase().includes(w)))
     .sort((a, b) => Number(a.isDone) - Number(b.isDone) || Math.abs((a.level ?? next) - next) - Math.abs((b.level ?? next) - next))
   const choose = (x: { row?: Row; title: string }) => { setPick(x); setD(blank()); setText(''); setLevel(x.row?.level ?? next); setOpen(false) }
-  const reset = () => { setPick(null); setQ(''); setOpen(false) }
+  const reset = () => { setPick(null); setQ(''); onClose() }
   const m = pick?.row?.measure
   const val = m ? parseValue(text, m.unit) : undefined
   // A time is optional on a run; other measured things need a result on the scale.
@@ -259,18 +502,13 @@ function LogIt({ v, setV, rows, trail, next, cheer, extra }: { v: V; setV: SetV;
         return reset()
       }
       const past = [...(old?.past ?? []), ...(old && best != null ? [{ date: old.date, value: best }] : [])]
-      setV({ done: { ...v.done, [r.id]: { ...rec, ...(past.length ? { past } : {}) } } })
-      const top = val != null && r.value != null && r.autoDone && !m.lower ? Math.max(val, r.value) : val
-      const l = (top != null ? measured(m, top) : null) ?? r.level ?? 1
-      cheer(rows.map((x) => (x.id === r.id ? { ...x, isDone: true, level: l, pts: points(l) } : x)), r.title)
+      commit({ done: { ...v.done, [r.id]: { ...rec, ...(past.length ? { past } : {}) } } }, r.title, r.id)
     } else if (r) {
       const custom = r.custom ? v.custom.map((c) => (c.id === r.id ? { ...c, level } : c)) : v.custom
-      setV({ custom, done: { ...v.done, [r.id]: rec } })
-      cheer(rows.map((x) => (x.id === r.id ? { ...x, isDone: true, level, pts: points(level) } : x)), r.title)
+      commit({ custom, done: { ...v.done, [r.id]: rec } }, r.title, r.id)
     } else {
       const own = { id: newId('va'), trail, title: pick.title, how: '', level }
-      setV({ custom: [...v.custom, own], done: { ...v.done, [own.id]: rec } })
-      cheer([...rows, { ...own, trails: [trail], custom: true, autoDone: false, isDone: true, pts: points(level) }], own.title)
+      commit({ custom: [...v.custom, own], done: { ...v.done, [own.id]: rec } }, own.title, own.id)
     }
     reset()
   }
@@ -290,7 +528,6 @@ function LogIt({ v, setV, rows, trail, next, cheer, extra }: { v: V; setV: SetV;
           <button type="button" className="link" onClick={reset}>Close</button>
         </div>
       )}
-      {!open && extra}
     </div>
   )
   return (
@@ -310,63 +547,8 @@ function LevelSelect({ id, value, onChange }: { id: string; value?: Level; onCha
     <div className="field"><label className="label" htmlFor={id}>How hard is it?</label>
       <select id={id} value={value ?? ''} onChange={(e) => onChange(Number(e.target.value) as Level)}>
         {!value && <option value="" disabled>Choose</option>}
-        {LEVELS.map((l) => <option key={l} value={l}>{DIFFICULTY[l]} · {points(l)} points</option>)}
+        {LEVELS.map((l) => <option key={l} value={l}>{DIFFICULTY[l]} · {points(l)} XP</option>)}
       </select>
-    </div>
-  )
-}
-
-/** Build a trick: the move, the grab and where, with its difficulty as you go. */
-function TrickForm({ start, onSave, onCancel }: { start: Trick; onSave: (t: Trick, d: ValleyDone) => void; onCancel: () => void }) {
-  const [t, setT] = useState<Trick>(start)
-  const [d, setD] = useState<ValleyDone>(blank)
-  const s = trickScore(t), flip = MOVES.find((m) => m.id === t.move)?.flip
-  return (
-    <form id="trick-form" className="logit stack" onSubmit={(e) => { e.preventDefault(); onSave(t, { ...d, place: d.place.trim(), note: d.note.trim() }) }}>
-      <div className="between"><b>{trickName(t)}</b><span className="tag">{DIFFICULTY[s.level]} · {s.pts} pts</span></div>
-      <div className="fields">
-        <div className="field"><label className="label" htmlFor="tr-m">Trick</label><select id="tr-m" value={t.move} onChange={(e) => setT({ ...t, move: e.target.value })}>{MOVES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
-        <div className="field"><label className="label" htmlFor="tr-g">Grab</label><select id="tr-g" value={t.grab ?? ''} onChange={(e) => setT({ ...t, grab: e.target.value || undefined })}><option value="">No grab</option>{GRABS.map((g) => <option key={g}>{g}</option>)}</select></div>
-      </div>
-      <div className="field"><label className="label" htmlFor="tr-s">Where</label><select id="tr-s" value={t.spot} onChange={(e) => setT({ ...t, spot: e.target.value as Spot })}>{(Object.keys(SPOTS) as Spot[]).map((x) => <option key={x} value={x}>{SPOTS[x].name}</option>)}</select></div>
-      <div className="row">
-        <button type="button" className="chip" aria-pressed={!!t.switch} onClick={() => setT({ ...t, switch: !t.switch })}>Switch takeoff</button>
-        <button type="button" className="chip" aria-pressed={!!t.off} onClick={() => setT({ ...t, off: !t.off })}>Weak side</button>
-      </div>
-      {flip && <span className="small muted">Learn flips and corks on an airbag or trampoline first.</span>}
-      <Details d={d} setD={setD} />
-      <div className="row"><button type="submit">Log it</button><button type="button" className="quiet" onClick={onCancel}>Cancel</button></div>
-    </form>
-  )
-}
-
-/** The trick checklist: each move against the size of jump, with the grabs you've done. */
-function TrickTable({ rows, trail, onPick }: { rows: Row[]; trail: Trail; onPick: (t: Partial<Trick>) => void }) {
-  const cols: [Spot, string][] = trail === 'freeride' ? [['nsmall', 'Small'], ['nmedium', 'Medium'], ['nlarge', 'Big']] : [['flat', 'Butter'], ['small', 'S'], ['medium', 'M'], ['large', 'L'], ['xl', 'XL']]
-  const mine = rows.filter((r) => r.trick && r.isDone).map((r) => r.trick!)
-  const spotOf = (t: Trick) => t.spot ?? 'medium'
-  const here = mine.filter((t) => cols.some(([c]) => c === spotOf(t)))
-  return (
-    <div className="stack">
-      <span className="small muted">{trail === 'freeride' ? 'Tricks off-piste. Park tricks are under Freestyle.' : 'Tricks in the park, by size of jump.'} Tap a square to log one.</span>
-      <table className="tricks">
-        <thead><tr><th>Trick</th>{cols.map(([c, n]) => <th key={c}>{n}</th>)}</tr></thead>
-        <tbody>
-          {MOVES.map((m) => {
-            const got = here.filter((t) => t.move === m.id)
-            const extra = [...new Set(got.flatMap((t) => [t.grab && t.grab !== 'Other' ? t.grab : '', t.switch ? 'Switch' : '', t.off ? 'Weak side' : '']).filter(Boolean))]
-            return (
-              <tr key={m.id}>
-                <td><b>{m.name}</b>{extra.length > 0 && <span className="small muted">{extra.join(', ')}</span>}</td>
-                {cols.map(([c, n]) => {
-                  const k = got.filter((t) => spotOf(t) === c).length
-                  return <td key={c}>{c === 'flat' && !['180', '360', '540', '720'].includes(m.id) ? null : <button type="button" className={`trick-cell${k ? ' on' : ''}`} aria-label={`${m.name}, ${n}: ${k ? `done ${k}` : 'not done'}. Log it`} onClick={() => onPick({ move: m.id, spot: c })}>{k > 1 ? k : k ? '✓' : ''}</button>}</td>
-                })}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
     </div>
   )
 }
@@ -376,7 +558,7 @@ function TrailLog({ rows, days, trail, row }: { rows: Row[]; days: SkiDay[]; tra
   const [all, setAll] = useState(false)
   const type = TRAIL_TYPE[trail]
   const mine = type ? days.filter((d) => d.types.includes(type)) : []
-  const got = rows.filter((r) => r.isDone)
+  const got = rows.filter((r) => r.isDone && !r.implied)
   const entries = [
     ...got.map((r) => ({ date: r.done?.date ?? '', el: row(r) })),
     ...mine.map((d) => ({
@@ -393,46 +575,8 @@ function TrailLog({ rows, days, trail, row }: { rows: Row[]; days: SkiDay[]; tra
     <>
       <span className="small muted">{got.length} {got.length === 1 ? 'achievement' : 'achievements'}{type && ` · ${mine.length} ski ${mine.length === 1 ? 'day' : 'days'}`}</span>
       {entries.length ? <div className="list">{(all ? entries : entries.slice(0, 15)).map((e) => e.el)}</div>
-        : <p className="small muted">Nothing here yet. Log the first thing you've done above.</p>}
+        : <p className="small muted">Nothing here yet. Climb your first step.</p>}
       {entries.length > 15 && <button type="button" className="quiet" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${entries.length}`}</button>}
-    </>
-  )
-}
-
-/** Everything there is to do in a mastery: measured things first, then by difficulty. */
-function TrailAll({ v, setV, shown, hidden, next, row }: { v: V; setV: SetV; shown: Row[]; hidden: Row[]; next: Level; row: (r: Row) => ReactNode }) {
-  const [open, setOpen] = useState<string>(String(next))
-  const run = (r: Row) => r.id.startsWith('p-run-')
-  const groups: { id: string; name: string; sub: string; rows: Row[] }[] = [
-    { id: 'm', name: 'Your best', sub: 'your result decides the points', rows: shown.filter((r) => r.measure && !run(r)) },
-    { id: 'r', name: 'Legendary runs', sub: 'Europe’s famous pistes', rows: shown.filter(run) },
-    ...LEVELS.map((l) => ({ id: String(l), name: DIFFICULTY[l], sub: `${points(l)} points each`, rows: shown.filter((r) => r.level === l && !r.measure && !run(r)) })),
-    { id: 'u', name: 'Your own', sub: 'choose how hard they are to get points', rows: shown.filter((r) => !r.level && !r.measure) },
-  ]
-  return (
-    <>
-      <div className="levels">
-        {groups.filter((g) => g.rows.length).map((g) => {
-          const on = open === g.id
-          return (
-            <div key={g.id} className="level">
-              <button type="button" className="level-head" aria-expanded={on} onClick={() => setOpen(on ? '' : g.id)}>
-                <span><b>{g.name}</b> <span className="small muted">{g.sub}</span></span>
-                <span className="small muted num">{g.rows.filter((r) => r.isDone).length}/{g.rows.length}</span>
-                <span aria-hidden="true">{on ? '▾' : '›'}</span>
-              </button>
-              {on && <div className="list">{g.rows.map(row)}</div>}
-            </div>
-          )
-        })}
-      </div>
-      {hidden.length > 0 && (
-        <p className="small muted">
-          Hidden: {hidden.map((r, i) => (
-            <span key={r.id}>{i ? ', ' : ''}{r.title} <button type="button" className="link" onClick={() => setV({ hidden: v.hidden.filter((x) => x !== r.id) })}>show</button></span>
-          ))}
-        </p>
-      )}
     </>
   )
 }

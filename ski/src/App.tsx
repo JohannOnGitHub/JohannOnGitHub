@@ -66,7 +66,7 @@ function Shell() {
   const tripId = route.startsWith('trip-') ? route.slice(5) : null
   // #plan-<resortId>: the trip form, with that resort filled in (nothing is saved until Save trip)
   const planResort = route.startsWith('plan-') ? route.slice(5) : null
-  const section = tripId || planResort ? 'trips' : route === 'kit' ? 'gear' : route.startsWith('care-') ? 'care' : route
+  const section = tripId || planResort ? 'trips' : route === 'kit' ? 'gear' : route.startsWith('care-') ? 'care' : route.startsWith('valley-') ? 'valley' : route
   const tab = tabOf(route)
   const scene = SECTION_SCENE[section] ?? 'montblanc'
   const days = useStore((s) => s.days)
@@ -117,7 +117,7 @@ function Shell() {
           {(backend.state === 'offline' || backend.state === 'error') && <div className="banner error">{backend.message}</div>}
           {section === 'trips' ? <Trips tripId={tripId} planResort={planResort} go={go} />
             : section === 'log' ? <Log />
-            : section === 'valley' ? <Valley />
+            : section === 'valley' ? <Valley open={route.startsWith('valley-') ? route.slice(7) : null} />
             : section === 'gear' ? <Gear />
             : section === 'clothing' ? <Clothing />
             : section === 'care' ? <Care topic={route.startsWith('care-') ? route.slice(5) : null} />

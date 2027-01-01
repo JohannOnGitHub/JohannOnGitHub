@@ -148,4 +148,6 @@ export type Valley = {
   edits: Record<string, { title: string; how: string }>
   hidden: string[]
   tricks?: (Trick & ValleyDone & { id: string })[]
+  title?: string // the title you wear
+  jacket?: string // your skier's jacket colour
 }

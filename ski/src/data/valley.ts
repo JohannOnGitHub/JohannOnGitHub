@@ -4,6 +4,7 @@
 //   measured  your result decides the difficulty ("top speed", "La Sarenne in 25 min")
 //   tricks    built from move + grab + switch + where; see trickScore
 // Ids are saved in people's data: never rename one. The bands and times are our own estimates.
+import { LINES, type Step } from './lines'
 import { resortById } from './resorts'
 import type { GearItem, Level, Profile, SkiDay, Spot, Trail, Trick, Valley, ValleyDone } from '../lib/types'
 
@@ -302,7 +303,7 @@ export const points = (l?: Level) => (l ? l * 10 : 0)
 /** Points that complete a level: about five things of that difficulty. */
 export const levelNeeds = (l: Level) => l * 50
 
-export type Row = Ach & { trails: Trail[]; custom?: boolean; edited?: boolean; logged?: boolean; autoDone: boolean; progress?: string; done?: ValleyDone; isDone: boolean; value?: number; pts: number }
+export type Row = Ach & { trails: Trail[]; custom?: boolean; edited?: boolean; logged?: boolean; autoDone: boolean; progress?: string; done?: ValleyDone; isDone: boolean; implied?: boolean; value?: number; pts: number }
 export type Scored = Pick<Row, 'level' | 'pts' | 'exp' | 'custom' | 'isDone' | 'trick'>
 
 /** Everything in the catalogue, your own achievements and your tricks, with what you've done. */
@@ -327,7 +328,40 @@ export function rowsFor(v: Valley, stats: LogStats): Row[] {
     id: t.id, trail: 'freestyle', trails: SPOTS[t.spot ?? 'medium'].natural ? ['freestyle', 'freeride'] : ['freestyle'],
     title: trickName(t), how: SPOTS[t.spot ?? 'medium'].name, trick: t, logged: true, autoDone: false, done: t, isDone: true, ...trickScore(t),
   }))
-  return [...base.filter((r) => !r.old || r.done), ...tricks]
+  const rows = [...base.filter((r) => !r.old || r.done), ...tricks]
+  // Ladders: the highest step you've done unlocks every step below it.
+  for (const line of LINES) {
+    if (!line.ladder) continue
+    const top = line.steps.reduce((n, s, i) => (stepState(s, rows).done ? i : n), -1)
+    line.steps.slice(0, Math.max(top, 0)).forEach((s) => {
+      if (stepState(s, rows).done) return
+      if (s.kind === 'ach') { const row = rows.find((r) => r.id === s.id); if (row) { row.isDone = true; row.implied = true } }
+      if (s.kind === 'trick') {
+        const t: Trick = { move: s.move, spot: s.where === 'butter' ? 'flat' : s.where === 'natural' ? 'nmedium' : 'medium' }
+        rows.push({ id: `imp-${line.id}-${s.move}`, trail: line.trail, trails: [line.trail], title: trickName(t), how: '', trick: t, autoDone: false, isDone: true, implied: true, ...trickScore(t) })
+      }
+    })
+  }
+  return rows
+}
+
+const SPOT_ORDER: Spot[] = ['small', 'medium', 'large', 'xl']
+/** Whether a step is done, and the catalogue row behind it. */
+export function stepState(s: Step, rows: Row[]): { done: boolean; implied: boolean; row?: Row; mine: Row[] } {
+  if (s.kind === 'ach' || s.kind === 'band') {
+    const row = rows.find((r) => r.id === s.id)
+    const done = !!row?.isDone && (s.kind === 'ach' || (row.level ?? 0) > s.band)
+    return { done, implied: !!row?.implied, row, mine: done && row ? [row] : [] }
+  }
+  const mine = rows.filter((r) => {
+    const t = r.trick
+    if (!t || !r.isDone) return false
+    const spot = t.spot ?? 'medium'
+    if (s.kind === 'grab') return t.grab === s.grab
+    if (s.kind === 'spot') return !r.implied && SPOT_ORDER.indexOf(spot) >= SPOT_ORDER.indexOf(s.spot)
+    return t.move === s.move && (s.where === 'butter' ? spot === 'flat' : s.where === 'natural' ? !!SPOTS[spot].natural : spot !== 'flat')
+  })
+  return { done: mine.length > 0, implied: mine.length > 0 && mine.every((r) => r.implied), mine, row: mine.find((r) => !r.implied) ?? mine[0] }
 }
 
 const sig = (t: Trick) => [t.move, t.grab, !!t.switch, !!t.off, t.spot ?? 'medium'].join('|')
@@ -357,6 +391,18 @@ export function standing(rows: Scored[]) {
   return { level, next, need, got: next ? Math.min(at(next), need) : 0, total: c.reduce((n, r) => n + r.pts, 0), name: level ? LEVEL_NAMES[level as Level] : 'Not started' }
 }
 export const onTrail = (rows: Row[], t: Trail) => rows.filter((r) => r.trails.includes(t))
+
+/** Titles you earn, one per level in each mastery. */
+export const TITLES: Record<Trail, [string, string, string, string, string]> = {
+  piste: ['Green Runner', 'Piste Cruiser', 'Edge Hunter', 'Ice Carver', 'Downhill Legend'],
+  freeride: ['Powder Pup', 'Tree Dodger', 'Line Hunter', 'Steep Seeker', 'Big Mountain Legend'],
+  freestyle: ['Park Rookie', 'Jib Kid', 'Airtime Addict', 'Trick Machine', 'Park Legend'],
+  touring: ['Skin Starter', 'Hut Hopper', 'Summit Seeker', 'Ridge Runner', 'Alpine Legend'],
+  care: ['Wax Apprentice', 'Edge Keeper', 'Bench Tech', 'Ski Doctor', 'Workshop Legend'],
+}
+/** The whole skier's rank, from the sum of the five levels. */
+export const RANKS: [number, string][] = [[0, 'Newcomer'], [1, 'Snow Explorer'], [5, 'Mountain Regular'], [10, 'Ridge Rider'], [15, 'Peak Hunter'], [20, 'Mountain Master'], [25, 'Living Legend']]
+export const rankOf = (sum: number) => [...RANKS].reverse().find(([n]) => sum >= n)![1]
 
 /** One line about the whole skier: specialist or all-rounder. */
 export function skierType(levels: Record<Trail, number>): string {
