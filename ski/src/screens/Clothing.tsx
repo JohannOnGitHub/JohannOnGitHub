@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { StatusSelect, toast } from '../components/ui'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
-import { LayeringGuide } from './Guides'
+import { KIT_PAGES, SubNav } from '../components/SubNav'
 import { CONDITIONS } from '../data/templates'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
@@ -31,15 +31,16 @@ export default function Clothing() {
           <p>Pick the conditions to see what you need. Each item counts for every condition it is tagged with.</p>
         </div>
       </div>
+      <SubNav label="Kit" items={KIT_PAGES} current="clothing" />
 
-      <div className="grid3">
+      <div className="kit-cards">
         {(Object.keys(CONDITIONS) as CondId[]).map((c) => {
           const r = readiness(items, c)
           return (
-            <button key={c} type="button" className="panel" style={{ textAlign: 'left', cursor: 'pointer', color: 'var(--ink)', background: 'var(--surface)', borderColor: cond === c ? 'var(--accent)' : 'var(--line)' }} onClick={() => setCond(c)} aria-pressed={cond === c}>
-              <span className="between" style={{ width: '100%' }}><h3>{CONDITIONS[c].name}</h3><span className="num">{r.have}/{r.total}</span></span>
+            <button key={c} type="button" className="kit-card" onClick={() => setCond(c)} aria-pressed={cond === c} title={CONDITIONS[c].hint}>
+              <span className="between" style={{ width: '100%' }}><b>{CONDITIONS[c].name}</b><span className="num">{r.have}/{r.total}</span></span>
               <span className="meter" style={{ width: '100%' }} aria-hidden="true"><i style={{ width: `${r.total ? (r.have / r.total) * 100 : 0}%`, background: 'var(--good)' }} /></span>
-              <span className="small muted">{CONDITIONS[c].hint}{r.missing ? ` ${r.missing} missing.` : ''}</span>
+              <span className="small muted">{r.missing ? `${r.missing} missing` : 'All set'}</span>
             </button>
           )
         })}
@@ -47,7 +48,7 @@ export default function Clothing() {
 
       <section className="panel">
         <div className="between">
-          <h2>{cond === 'all' ? 'All clothing' : CONDITIONS[cond].name}</h2>
+          <div><h2>{cond === 'all' ? 'All clothing' : CONDITIONS[cond].name}</h2>{cond !== 'all' && <p className="small muted" style={{ margin: 0 }}>{CONDITIONS[cond].hint}</p>}</div>
           <button type="button" className="quiet" onClick={() => setCond(cond === 'all' ? 'normal' : 'all')}>{cond === 'all' ? 'Show by condition' : 'Show all items'}</button>
         </div>
         {(Object.keys(LAYERS) as ClothingItem['layer'][]).map((layer) => {
@@ -62,7 +63,7 @@ export default function Clothing() {
         })}
         <AddClothing cond={cond} />
       </section>
-      <LayeringGuide items={items} cond={cond === 'all' ? 'normal' : cond} onCond={setCond} />
+      <a className="guide-link" href="#care-layering"><span className="guide-link-ico" aria-hidden="true">🧥</span><span><b>How to layer for every condition</b><span className="small muted" style={{ display: 'block' }}>What to wear from the skin out, and how to wash and reproof your ski clothes.</span></span><span aria-hidden="true">›</span></a>
     </>
   )
 }

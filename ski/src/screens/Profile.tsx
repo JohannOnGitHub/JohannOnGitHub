@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { Chips, fmtDate, SKI_TYPE, toast, today, useAsync } from '../components/ui'
 import { FLAG, resortById } from '../data/resorts'
 import { ResortPicker } from './AddResort'
-import { RecordsSection } from './Records'
 import { DANGER_NAME, avalanche, forecast, verdict, weatherLabel } from '../lib/conditions'
 import { live, upsert, useStore } from '../lib/store'
 import type { DayKind, Profile, Trip } from '../lib/types'
@@ -82,7 +81,7 @@ export function ProfileCard() {
           <div className="field"><label className="label" htmlFor="p-notes">Notes</label><textarea id="p-notes" value={p.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
         </div>
       )}
-      <RecordsSection p={p} />
+      <a className="guide-link" href="#valley"><span className="guide-link-ico" aria-hidden="true">🏔</span><span><b>Records and achievements</b><span className="small muted" style={{ display: 'block' }}>Top speed, best trick and your milestones are in the Valley of Achievements.</span></span><span aria-hidden="true">›</span></a>
       <InjuriesSection p={p} />
     </section>
   )

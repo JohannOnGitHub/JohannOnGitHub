@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Seg, STATUS, StatusSelect, toast } from '../components/ui'
+import { STATUS, StatusSelect, toast } from '../components/ui'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
-import { GearCareGuide, WaxGuide } from './Guides'
-import type { Discipline, GearItem, Status } from '../lib/types'
+import { KIT_PAGES, SubNav } from '../components/SubNav'
+import type { CareEntry, CareKind, Discipline, GearItem, Status } from '../lib/types'
+import { CARE_KIND, skiDaysSince } from '../lib/careLog'
 
 export const DISCIPLINES: Record<Discipline | 'shared', string> = {
   allmountain: 'All mountain & freeride',
@@ -31,26 +32,27 @@ export default function Gear() {
         <div>
           <div className="label">Equipment</div>
           <h1>Gear</h1>
-          <p>What you own and what you still need, for each kind of skiing. Mark each item, add the model, and the trips page will warn you about missing essentials.</p>
+          <p>What you own and what you still need, for each kind of skiing. Tap Edit on an item for its model, notes and care log; swipe left to remove it.</p>
         </div>
       </div>
+      <SubNav label="Kit" items={KIT_PAGES} current="gear" />
 
-      <div className="grid3">
+      <div className="kit-cards">
         {(['allmountain', 'park', 'touring', 'shared'] as (Discipline | 'shared')[]).map((d) => {
           const c = coverage(gear.filter((g) => g.discipline === d))
           const missing = gear.filter((g) => g.discipline === d && g.essential && g.status === 'missing').length
           const unknown = gear.filter((g) => g.discipline === d && g.status === 'unknown').length
           return (
-            <button key={d} type="button" className="panel quiet" style={{ textAlign: 'left', cursor: 'pointer', color: 'var(--ink)', background: 'var(--surface)', borderColor: tab === d ? 'var(--accent)' : 'var(--line)' }} onClick={() => setTab(d)}>
+            <button key={d} type="button" className="kit-card" aria-pressed={tab === d} onClick={() => setTab(d)}>
               <span className="between" style={{ width: '100%' }}>
-                <h3>{DISCIPLINES[d]}</h3>
+                <b>{DISCIPLINES[d]}</b>
                 <span className="num">{c.have}/{c.total}</span>
               </span>
               <span className="meter" aria-hidden="true" style={{ width: '100%' }}>
                 <i style={{ width: `${c.total ? (c.have / c.total) * 100 : 0}%`, background: 'var(--good)' }} />
               </span>
               <span className="small muted">
-                Items ready{missing ? ` · ${missing} essential${missing === 1 ? '' : 's'} missing` : ''}{unknown ? ` · ${unknown} not checked` : ''}
+                {missing ? `${missing} essential${missing === 1 ? '' : 's'} missing` : unknown ? `${unknown} not checked` : 'All set'}
               </span>
             </button>
           )
@@ -59,7 +61,7 @@ export default function Gear() {
 
       <section className="panel">
         <div className="between">
-          <Seg label="Show" value={tab} onChange={setTab} options={DISCIPLINES} />
+          <h2>{DISCIPLINES[tab]}</h2>
           <a className="small" href="#shop">Shopping list →</a>
         </div>
         {shown.length ? (
@@ -71,8 +73,7 @@ export default function Gear() {
         )}
         <AddGear discipline={tab} />
       </section>
-      <GearCareGuide />
-      <WaxGuide />
+      <a className="guide-link" href="#care"><span className="guide-link-ico" aria-hidden="true">🛠</span><span><b>Take care of your gear</b><span className="small muted" style={{ display: 'block' }}>Waxing, edges, bindings, boots, skins and more: how, when, and what to buy.</span></span><span aria-hidden="true">›</span></a>
     </>
   )
 }
@@ -108,6 +109,7 @@ function GearRow({ g, showDiscipline }: { g: GearItem; showDiscipline: boolean }
             <div className="field"><label className="label" htmlFor={`s-${g.id}`}>Item</label><input id={`s-${g.id}`} value={g.slot} onChange={(e) => set({ slot: e.target.value })} /></div>
           </div>
           <div className="field"><label className="label" htmlFor={`n-${g.id}`}>Notes (size, age, where to buy, price)</label><textarea id={`n-${g.id}`} value={g.note} onChange={(e) => set({ note: e.target.value })} /></div>
+          <CareLog g={g} set={set} />
           <div className="row">
             <label className="row small"><input type="checkbox" style={{ width: 'auto' }} checked={g.essential} onChange={(e) => set({ essential: e.target.checked })} /> Essential for this kind of skiing</label>
             <button type="button" className="danger" style={{ marginLeft: 'auto' }} onClick={() => deleteWithUndo('gear', g, `${g.slot} removed`)}>Remove item</button>
@@ -140,5 +142,45 @@ function AddGear({ discipline }: { discipline: Discipline | 'shared' }) {
       </select>
       <button type="submit">Add</button>
     </form>
+  )
+}
+
+/** What was done to this item and when: add, edit and delete entries. */
+function CareLog({ g, set }: { g: GearItem; set: (p: Partial<GearItem>) => void }) {
+  const daysAll = useStore((s) => s.days)
+  const days = useMemo(() => live(daysAll), [daysAll])
+  const care = [...(g.care ?? [])].sort((a, b) => b.date.localeCompare(a.date))
+  const [kind, setKind] = useState<CareKind>(/\bboots?\b/i.test(g.slot) ? 'dry' : 'wax')
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [note, setNote] = useState('')
+  const edit = (id: string, p: Partial<CareEntry>) => set({ care: (g.care ?? []).map((c) => (c.id === id ? { ...c, ...p } : c)) })
+  return (
+    <div className="care-log">
+      <span className="label">Care log</span>
+      {care.length > 0 && (
+        <div className="list">
+          {care.map((c) => (
+            <div key={c.id} className="item care-entry">
+              <select aria-label="What you did" value={c.kind} onChange={(e) => edit(c.id, { kind: e.target.value as CareKind })}>
+                {Object.entries(CARE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <input type="date" aria-label="When" value={c.date} onChange={(e) => edit(c.id, { date: e.target.value })} />
+              <input aria-label="Note" placeholder="Note" value={c.note} onChange={(e) => edit(c.id, { note: e.target.value })} />
+              <button type="button" className="icon-x" aria-label="Delete this entry" onClick={() => { set({ care: (g.care ?? []).filter((x) => x.id !== c.id) }); toast('Care entry deleted', () => set({ care: g.care })) }}>×</button>
+              <span className="small muted care-since">{skiDaysSince(c.date, days)} ski days since</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <form className="care-add" onSubmit={(e) => { e.preventDefault(); set({ care: [...(g.care ?? []), { id: newId('c'), date, kind, note: note.trim() }] }); setNote(''); toast(`${CARE_KIND[kind]} logged`) }}>
+        <select aria-label="What you did" value={kind} onChange={(e) => setKind(e.target.value as CareKind)}>
+          {Object.entries(CARE_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <input type="date" aria-label="When" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button type="submit">Log it</button>
+      </form>
+      <a className="small" href={kind === 'edges' ? '#care-edges' : kind === 'base' ? '#care-base' : kind === 'bindings' ? '#care-bindings' : kind === 'dry' ? '#care-boots' : '#care-wax'}>How to do it ›</a>
+    </div>
   )
 }

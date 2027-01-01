@@ -226,7 +226,7 @@ export const Scene = memo(function Scene({ place, className, snow = false, capti
 
 /** Which scene each section uses. */
 export const SECTION_SCENE: Record<string, Place> = {
-  home: 'montblanc', trips: 'tarentaise', log: 'eyssina', gear: 'ecrins', clothing: 'are', shop: 'eyssina', resorts: 'riksgransen', profile: 'ecrins',
+  home: 'montblanc', trips: 'tarentaise', log: 'eyssina', valley: 'montblanc', gear: 'ecrins', clothing: 'are', shop: 'eyssina', care: 'tarentaise', resorts: 'riksgransen', profile: 'ecrins',
 }
 
 /** Page header with a mountain scene behind the title. */

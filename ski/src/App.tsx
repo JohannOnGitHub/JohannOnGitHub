@@ -16,14 +16,15 @@ import Onboarding from './screens/Onboarding'
 import Resorts from './screens/Resorts'
 import Shop from './screens/Shop'
 import Trips from './screens/Trips'
+import Valley from './screens/Valley'
+import Care from './screens/Care'
+import { tabOf } from './components/SubNav'
 
 const TABS = [
   { id: 'home', label: 'Home', ico: '⌂' },
   { id: 'trips', label: 'Trips', ico: '✈' },
   { id: 'log', label: 'Log', ico: '✎' },
-  { id: 'gear', label: 'Gear', ico: '⛷' },
-  { id: 'clothing', label: 'Clothing', ico: '❄' },
-  { id: 'shop', label: 'Shop', ico: '◎' },
+  { id: 'kit', label: 'Kit', ico: '⛷' },
   { id: 'resorts', label: 'Resorts', ico: '▲' },
 ] as const
 
@@ -64,7 +65,8 @@ function Shell() {
   const tripId = route.startsWith('trip-') ? route.slice(5) : null
   // #plan-<resortId>: the trip form, with that resort filled in (nothing is saved until Save trip)
   const planResort = route.startsWith('plan-') ? route.slice(5) : null
-  const section = tripId || planResort ? 'trips' : route
+  const section = tripId || planResort ? 'trips' : route === 'kit' ? 'gear' : route.startsWith('care-') ? 'care' : route
+  const tab = tabOf(route)
   const scene = SECTION_SCENE[section] ?? 'montblanc'
   const days = useStore((s) => s.days)
   const myResorts = useStore((s) => s.resorts)
@@ -77,7 +79,7 @@ function Shell() {
 
   // Tapping the section you're in takes you back to its top (and out of a trip to the list).
   const toTop = (e: React.MouseEvent, id: string) => {
-    if (route !== id) return
+    if (route !== id && !(id === 'kit' && route === 'gear')) return
     e.preventDefault()
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
@@ -89,7 +91,7 @@ function Shell() {
           <a className="brand-link" href="#home" aria-label="Ski Base home" onClick={(e) => toTop(e, 'home')}><Brand /></a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
-              <a key={t.id} href={`#${t.id}`} aria-current={section === t.id ? 'page' : undefined} onClick={(e) => toTop(e, t.id)}>
+              <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? 'page' : undefined} onClick={(e) => toTop(e, t.id)}>
                 <span className="ico" aria-hidden="true">{t.ico}</span>
                 {t.label}
               </a>
@@ -113,8 +115,10 @@ function Shell() {
           {(backend.state === 'offline' || backend.state === 'error') && <div className="banner error">{backend.message}</div>}
           {section === 'trips' ? <Trips tripId={tripId} planResort={planResort} go={go} />
             : section === 'log' ? <Log />
+            : section === 'valley' ? <Valley />
             : section === 'gear' ? <Gear />
             : section === 'clothing' ? <Clothing />
+            : section === 'care' ? <Care topic={route.startsWith('care-') ? route.slice(5) : null} />
             : section === 'resorts' ? <Resorts go={go} />
             : section === 'shop' ? <Shop />
             : section === 'profile' ? <Me />

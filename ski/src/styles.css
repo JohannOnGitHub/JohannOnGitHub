@@ -643,3 +643,67 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .pack-row .pack-x { width: 36px; height: 36px; font-size: 1.25rem; border-radius: 50%; }
 .pack-cols .swipe { border-radius: 0; }
 .pack-cols .swipe .item { border-bottom: 1px solid var(--line); }
+
+/* ---------- Sub-tabs (Kit, Log) ---------- */
+.subnav {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin-top: -6px;
+  border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  position: sticky; top: calc(58px + env(safe-area-inset-top, 0px)); z-index: 9;
+}
+.subnav::-webkit-scrollbar { display: none; }
+.subnav a {
+  flex: 1 0 auto; display: inline-flex; justify-content: center; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px;
+  text-decoration: none; color: var(--ink); font-weight: 600; font-size: 0.9rem; white-space: nowrap;
+}
+.subnav a[aria-current='page'] { background: var(--accent); color: var(--accent-ink); }
+.subnav-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 0.72rem; background: var(--sunken); color: var(--ink); }
+.subnav a[aria-current='page'] .subnav-n { background: rgba(255, 255, 255, 0.25); color: inherit; }
+.guide-link { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.guide-link-ico { font-size: 1.5rem; }
+.guide-link > span:last-child { font-size: 1.6rem; color: var(--muted); }
+
+/* ---------- Care workshop ---------- */
+.care-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.care-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.care-card h3 { margin: 0 0 2px; }
+.care-card p { margin: 0 0 6px; }
+.care-card .guide-art, .care-top .guide-art { width: 88px; height: 88px; }
+.care-card .guide-art svg, .care-top .guide-art svg { width: 100%; height: 100%; }
+.care-meta { font-size: 0.78rem; color: var(--muted); }
+.care-level { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; background: #dff3e6; color: #1d6b3a; }
+.care-level.lv-somepractice { background: #fff0d6; color: #8a5a00; }
+.care-level.lv-shopjob { background: #e3ecf9; color: #1d4f8f; }
+.care-top { display: flex; gap: 16px; align-items: center; }
+.care-list, .care-steps { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.care-steps li::marker { font-weight: 700; color: var(--accent); }
+.care-star { color: #d99a00; }
+.back-link { display: inline-block; margin-bottom: 4px; font-weight: 600; text-decoration: none; }
+.care-log { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--sunken); }
+.care-entry, .care-add { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 6px; align-items: center; }
+.care-entry .care-since { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .care-entry, .care-add { grid-template-columns: 1fr 1fr; }
+  .care-entry input[aria-label='Note'], .care-add input[aria-label='Note'] { grid-column: 1 / -1; }
+  .care-entry .icon-x { justify-self: end; grid-column: 2; grid-row: 1; }
+  .care-entry select { grid-column: 1; }
+  .care-entry input[type='date'] { grid-column: 1 / -1; }
+}
+
+/* ---------- Valley of Achievements ---------- */
+.valley-panel { gap: 10px; }
+.valley-art { width: 100%; height: auto; display: block; }
+.valley-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.valley-trail-btn { display: grid; gap: 2px; justify-items: center; padding: 8px 4px; border-radius: 12px; background: var(--sunken); color: var(--ink); border: 2px solid transparent; font-size: 0.85rem; }
+.valley-trail-btn b { color: var(--trail); }
+.valley-trail-btn[aria-pressed='true'] { border-color: var(--trail); background: var(--surface); }
+.ach-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.ach-body { cursor: pointer; }
+.ach-dot { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 2.5px solid var(--trail); background: #fff; color: #fff; font-weight: 800; display: grid; place-items: center; }
+.ach-dot.on { background: var(--trail); }
+
+/* Compact filter cards on Gear and Clothing */
+.kit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.kit-card { display: grid; gap: 6px; text-align: left; padding: 10px 12px; min-height: 0; border-radius: 12px; background: var(--surface); color: var(--ink); border: 2px solid transparent; box-shadow: var(--shadow); font-weight: 400; }
+.kit-card b { font-size: 0.9rem; }
+.kit-card[aria-pressed='true'] { border-color: var(--accent); }
+.kit-card .meter { height: 5px; }

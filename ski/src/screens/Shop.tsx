@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../components/ui'
 import { CONDITIONS } from '../data/templates'
 import { ARTIFACT, watchCollection } from '../lib/artifactDb'
-import { live, upsert, useStore } from '../lib/store'
+import { live, newId, upsert, useStore } from '../lib/store'
+import { Swipe } from '../components/Swipe'
 import type { ClothingItem, GearItem } from '../lib/types'
 import { DISCIPLINES } from './Gear'
+import { KIT_PAGES, SubNav } from '../components/SubNav'
 import { ensurePicks, picksKey, type Picks } from '../lib/research'
 
 
@@ -60,6 +62,20 @@ export default function Shop() {
     return [...g.sort((a, b) => Number(b.essential) - Number(a.essential)), ...c]
   }, [gearAll, clothesAll])
   const shown = rows.filter((r) => filter === 'all' || r.kind === filter)
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<'gear' | 'clothing'>('gear')
+  const add = () => {
+    if (!name.trim()) return
+    if (kind === 'gear') upsert('gear', { id: newId('g'), updatedAt: 0, discipline: 'shared', slot: name.trim(), model: '', status: 'missing', essential: false, note: '' })
+    else upsert('clothing', { id: newId('c'), updatedAt: 0, layer: 'extra', name: name.trim(), model: '', status: 'missing', conditions: ['normal'], note: '' } as ClothingItem)
+    toast(`${name.trim()} added to your list`); setName('')
+  }
+  const notNeeded = (r: Row) => {
+    const before = r.src
+    if (r.kind === 'gear') upsert('gear', { ...(r.src as GearItem), status: 'na' })
+    else upsert('clothing', { ...(r.src as ClothingItem), status: 'na' })
+    toast(`${r.name} taken off your list`, () => (r.kind === 'gear' ? upsert('gear', before as GearItem) : upsert('clothing', before as ClothingItem)))
+  }
 
   return (
     <>
@@ -69,6 +85,9 @@ export default function Shop() {
           <h1>Shopping list</h1>
           <p>Everything you marked Missing or Replace, in gear and clothing. Open an item to see the best-reviewed options and buy from the brand.</p>
         </div>
+      </div>
+      <SubNav label="Kit" items={KIT_PAGES} current="shop" />
+      <div className="row">
         <div className="seg" role="group" aria-label="Show">
           {(['all', 'gear', 'clothing'] as const).map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -78,8 +97,19 @@ export default function Shop() {
         </div>
       </div>
 
+      <form className="row" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <input aria-label="Item to buy" placeholder="Add something to buy" value={name} onChange={(e) => setName(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} />
+        <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as 'gear' | 'clothing')} style={{ width: 'auto' }}>
+          <option value="gear">Gear</option><option value="clothing">Clothing</option>
+        </select>
+        <button type="submit">Add</button>
+      </form>
       {shown.length ? (
-        <div className="stack">{shown.map((r) => <ShopItem key={r.id} r={r} picks={picks?.get(r.key)} picksError={picksError} loaded={picks !== null} />)}</div>
+        <div className="stack">{shown.map((r) => (
+          <Swipe key={r.id} label="Not needed" onDelete={() => notNeeded(r)}>
+            <ShopItem r={r} picks={picks?.get(r.key)} picksError={picksError} loaded={picks !== null} />
+          </Swipe>
+        ))}</div>
       ) : (
         <div className="empty"><h3>Nothing to buy</h3><p>Mark items as Missing or Replace on the Gear and Clothing pages and they show up here.</p></div>
       )}

@@ -18,7 +18,11 @@ export type GearItem = Rec & {
   status: Status
   essential: boolean
   note: string
+  care?: CareEntry[] // what you did to it and when: waxing, edges, a tune…
 }
+
+export type CareKind = 'wax' | 'edges' | 'base' | 'tune' | 'bindings' | 'dry' | 'other'
+export type CareEntry = { id: string; date: string; kind: CareKind; note: string }
 
 export type CondId = 'cold' | 'normal' | 'spring' | 'storm' | 'uphill'
 export type ClothingItem = Rec & {
@@ -98,6 +102,7 @@ export type Profile = Rec & {
   maxSpeed?: { kmh: number | null; place: string; date: string }
   bestTrick?: { name: string; place: string; date: string }
   achievements?: { id: string; title: string; date: string; note: string }[]
+  valley?: Valley
   injuries?: Injury[]
 }
 
@@ -120,4 +125,14 @@ export type State = {
   clothing: ClothingItem[]
   days: SkiDay[]
   trips: Trip[]
+}
+
+/** Valley of Achievements: what you've done, your own achievements, edits and hidden ones. */
+export type Trail = 'piste' | 'freeride' | 'freestyle' | 'touring'
+export type ValleyDone = { date: string; place: string; note: string }
+export type Valley = {
+  done: Record<string, ValleyDone>
+  custom: { id: string; trail: Trail; title: string; how: string }[]
+  edits: Record<string, { title: string; how: string }>
+  hidden: string[]
 }

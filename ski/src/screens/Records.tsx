@@ -50,8 +50,8 @@ export function RecordsSection({ p }: { p: Profile }) {
   const where = (place: string, date: string) => [place, date && fmtDate(date, { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(', ')
 
   return (
-    <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-      <div className="between"><h3>Records and achievements</h3><button type="button" className="link" onClick={() => setEdit(!edit)} aria-expanded={edit}>{edit ? 'Done' : 'Edit records'}</button></div>
+    <div className="stack">
+      <div className="between"><h2>Records and other milestones</h2><button type="button" className="link" onClick={() => setEdit(!edit)} aria-expanded={edit}>{edit ? 'Done' : 'Edit records'}</button></div>
 
       <div className="grid2" style={{ gap: 12 }}>
         <div className="record">

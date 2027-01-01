@@ -12,6 +12,8 @@ import { coverage } from './Gear'
 import { currentSeason, seasonOf } from './Log'
 import { UpcomingDays } from './Profile'
 import { visited } from '../lib/visited'
+import { careDue } from '../lib/careLog'
+import { ACHIEVEMENTS, EMPTY_VALLEY, logStats, type Ach } from '../data/valley'
 
 export default function Home({ go }: { go: (h: string) => void }) {
   const s = useStore((x) => x)
@@ -33,14 +35,22 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const hello = hour < 5 ? 'Good night' : hour < 11 ? 'Good morning' : hour < 18 ? 'Hi' : 'Good evening'
   const last = [...days].sort((a, b) => b.date.localeCompare(a.date))[0]
   const been = useMemo(() => visited(days, live(s.trips)), [days, s.trips])
+  const careDueN = useMemo(() => careDue(gear, days).filter((x) => x.due).length, [gear, days])
+  const valley = { ...EMPTY_VALLEY, ...p?.valley }
+  const stats = logStats(days, p)
+  const ach: Ach[] = [...ACHIEVEMENTS, ...valley.custom].filter((a) => !valley.hidden.includes(a.id))
+  const valleyDone = ach.filter((a) => valley.done[a.id] || a.auto?.(stats).done).length
+  const valleyTotal = ach.length
 
   const tiles: { id: string; title: string; stat: string; sub: string }[] = [
     { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up' },
     { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}` },
+    { id: 'valley', title: 'Valley', stat: `${valleyDone}/${valleyTotal}`, sub: 'achievements' },
     { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}` },
     { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready' },
     { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready' },
     { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy' },
+    { id: 'care', title: 'Care', stat: String(careDueN), sub: careDueN === 1 ? 'thing due' : careDueN ? 'things due' : '12 care guides' },
     { id: 'resorts', title: 'Resorts', stat: String(RESORTS.length), sub: 'resorts and glaciers' },
   ]
 
@@ -81,7 +91,7 @@ export default function Home({ go }: { go: (h: string) => void }) {
       <section className="tiles" aria-label="Sections">
         {tiles.map((t) => (
           <a key={t.title} className="tile" href={`#${t.id}`}>
-            <Scene place={t.title === 'Been to' ? 'montblanc' : SECTION_SCENE[t.id]} caption={false} className="tile-scene" />
+            <Scene place={t.title === 'Been to' ? 'are' : SECTION_SCENE[t.id]} caption={false} className="tile-scene" />
             <span className="tile-text">
               <span className="tile-title">{t.title}</span>
               <b className="num">{t.stat}</b>
