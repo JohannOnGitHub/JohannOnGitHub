@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
 import { resortById } from '../data/resorts'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
-import { addPhoto, usePhotoSrc, type Photo } from '../lib/photos'
+import { addPhoto, isGooglePhotos, useLinkedPhotos, usePhotoSrc, type Photo } from '../lib/photos'
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
 import { countryName, flagOf, visited } from '../lib/visited'
 import { PlacePicker } from './AddResort'
@@ -114,6 +115,22 @@ const linkName = (u: string) => {
     return h === 'photos.app.goo.gl' || h === 'photos.google.com' ? 'Google Photos' : h
   } catch { return 'Link' }
 }
+/** The pictures behind a Google Photos link. Falls back to a tile that opens the link. */
+function LinkedPhotos({ url, max, onOpen }: { url: string; max: number; onOpen?: (src: string) => void }) {
+  const found = useLinkedPhotos(url)
+  const [broken, setBroken] = useState(false)
+  if (!found) return <span className="thumb" aria-label="Loading photo">…</span>
+  if (!found.length || broken) return <LinkTile url={url} />
+  const img = (a: string) => <img src={`${a}=w400-h400-c`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  return (
+    <>
+      {found.slice(0, max).map((a) => onOpen
+        ? <button key={a} type="button" className="thumb" aria-label="Open photo" onClick={() => onOpen(a)}>{img(a)}</button>
+        : <span key={a} className="thumb">{img(a)}</span>)}
+      {onOpen && found.length > max && <a className="thumb is-link" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open the whole album in Google Photos"><span className="thumb-link">+{found.length - max}<small>Open album</small></span></a>}
+    </>
+  )
+}
 const LinkTile = ({ url }: { url: string }) => (
   <a className="thumb is-link" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${linkName(url)}`}>
     <span className="thumb-link">↗<small>{linkName(url)}</small></span>
@@ -163,21 +180,30 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
 
 function PhotoStrip({ photos }: { photos: Photo[] }) {
   const [open, setOpen] = useState<Photo | null>(null)
+  const [linked, setLinked] = useState<{ src: string; url: string } | null>(null)
   return (
     <>
       <div className="photos">
-        {photos.map((p) => p.kind === 'link' ? <LinkTile key={p.id} url={p.url} /> : (
+        {photos.map((p) => p.kind === 'link' ? <LinkedPhotos key={p.id} url={p.url} max={5} onOpen={(src) => setLinked({ src, url: p.url })} /> : (
           <button key={p.id} type="button" className="thumb" onClick={() => setOpen(p)} aria-label="Open photo">
             <Img url={p.url} lazy />
           </button>
         ))}
       </div>
-      {open && (
+      {/* On the page itself: inside a day card the full-screen view would be cut off. */}
+      {linked && createPortal(
+        <div className="lightbox" role="dialog" aria-label="Photo" onClick={() => setLinked(null)}>
+          <img src={`${linked.src}=w1600`} alt="" referrerPolicy="no-referrer" />
+          <div className="row">
+            <a className="btn" href={linked.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Google Photos ↗</a>
+            <button type="button" className="quiet" onClick={() => setLinked(null)}>Close</button>
+          </div>
+        </div>, document.body)}
+      {open && createPortal(
         <div className="lightbox" role="dialog" aria-label="Photo" onClick={() => setOpen(null)}>
           <Img url={open.url} />
           <button type="button" className="quiet" onClick={() => setOpen(null)}>Close</button>
-        </div>
-      )}
+        </div>, document.body)}
     </>
   )
 }
@@ -193,6 +219,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
     if (!/^https:\/\/\S+\.\S+$/.test(u)) { toast('Paste a full link starting with https://'); return }
     setF((cur) => ({ ...cur, photos: [...(cur.photos ?? []), { id: `l-${Date.now().toString(36)}`, url: u, kind: 'link' }] }))
     setLink('')
+    if (!isGooglePhotos(u)) toast('Link added. Only Google Photos links show the picture.')
   }
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
   const num = (v: string) => (v.trim() === '' || !isFinite(Number(v)) ? null : Number(v))
@@ -240,7 +267,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
         <div className="photos">
           {(f.photos ?? []).map((p) => (
             <span key={p.id} className="thumb-wrap">
-              {p.kind === 'link' ? <LinkTile url={p.url} /> : <span className="thumb"><Img url={p.url} /></span>}
+              {p.kind === 'link' ? <LinkedPhotos url={p.url} max={1} /> : <span className="thumb"><Img url={p.url} /></span>}
               <button type="button" className="thumb-x" aria-label="Remove photo" onClick={() => set({ photos: (f.photos ?? []).filter((x) => x.id !== p.id) })}>×</button>
             </span>
           ))}
@@ -264,7 +291,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
           <input aria-label="Google Photos link" type="url" inputMode="url" placeholder="Or paste a Google Photos link" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink() } }} style={{ flex: '1 1 180px', width: 'auto' }} />
           <button type="button" className="quiet" onClick={addLink}>Add link</button>
         </div>
-        <p className="note">In Google Photos, tap Share, then create or copy a link. It opens the photo or album from your log and uses no space here. Anyone with that link can see the photos.</p>
+        <p className="note">In Google Photos, tap Share, then create or copy a link. The photos show in your log and use no space here. They disappear if you stop sharing the link, and anyone with the link can see them.</p>
       </div>
       <div className="field"><span className="label">Rating</span>
         <div className="rating" role="group" aria-label="Rating">
