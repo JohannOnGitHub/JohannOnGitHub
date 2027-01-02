@@ -2,6 +2,7 @@
 // comments on them. No likes. #feed is everyone, #feed-u-<id> one skier's page.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MediaStrip, type Media } from '../components/Media'
+import { Cropper } from '../components/Cropper'
 import { SKI_TYPE, toast } from '../components/ui'
 import { FLAG } from '../data/resorts'
 import { CLOUD } from '../lib/cloud'
@@ -77,10 +78,11 @@ function Join({ onJoined, initial, onCancel }: { onJoined: (p: Person) => void; 
   const [photo, setPhoto] = useState<string | null>(initial?.photo ?? null)
   const [busy, setBusy] = useState(false)
   const [up, setUp] = useState(false)
-  const pick = async (f?: File) => {
-    if (!f) return
+  const [crop, setCrop] = useState<File | null>(null)
+  const pick = async (b: Blob) => {
+    setCrop(null)
     setUp(true)
-    try { setPhoto(await uploadAvatar(f)) } catch (e) { toast((e as Error).message) } finally { setUp(false) }
+    try { setPhoto(await uploadAvatar(b)) } catch (e) { toast((e as Error).message) } finally { setUp(false) }
   }
   const go = async () => {
     if (!name.trim()) return toast('Add the name other skiers will see')
@@ -100,10 +102,11 @@ function Join({ onJoined, initial, onCancel }: { onJoined: (p: Person) => void; 
         <Avatar p={{ name: name || '?', photo }} size="lg" />
         <label className="btn quiet">
           {up ? 'Uploading…' : photo ? 'Change picture' : 'Add a profile picture'}
-          <input type="file" accept="image/*" hidden disabled={up} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+          <input type="file" accept="image/*" hidden disabled={up} onChange={(e) => { const f = e.target.files?.[0]; if (f) setCrop(f); e.target.value = '' }} />
         </label>
         {photo && <button type="button" className="link" onClick={() => setPhoto(null)}>Remove</button>}
       </div>
+      {crop && <Cropper file={crop} onDone={(b) => void pick(b)} onCancel={() => setCrop(null)} />}
       <div className="field"><label className="label" htmlFor="j-name">Name shown to others</label><input id="j-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" /></div>
       <div className="field"><label className="label" htmlFor="j-bio">About you (optional)</label><input id="j-bio" maxLength={200} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Home mountain, favourite snow…" /></div>
       <div className="row">

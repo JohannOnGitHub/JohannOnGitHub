@@ -3,7 +3,7 @@
 // Shared photos and videos become readable to signed-in users only while a post lists them.
 import { useEffect, useState } from 'react'
 import { supabase } from './cloud'
-import { removeStored, resize } from './photos'
+import { removeStored } from './photos'
 
 export type Person = { user_id: string; name: string; level: string | null; styles: string[]; country: string | null; rank: string | null; bio: string; photo: string | null }
 export type FeedMedia = { id: string; url: string; kind: 'photo' | 'video' | 'link' }
@@ -57,10 +57,9 @@ export async function savePerson(p: Omit<Person, 'user_id'>): Promise<Person> {
 }
 
 /** A profile picture: a small square-ish JPEG in your own photo folder. Returns its storage name. */
-export async function uploadAvatar(file: File): Promise<string> {
+export async function uploadAvatar(blob: Blob): Promise<string> {
   const me = await uid()
   if (!supabase || !me) throw new Error('Sign in to add a picture')
-  const blob = await resize(file, 480, 0.85)
   const path = `${me}/avatar-${Date.now().toString(36)}.jpg`
   const { error } = await supabase.storage.from('ski-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false })
   if (error) throw new Error('The picture could not be uploaded. Try again.')

@@ -968,3 +968,14 @@ details.sources summary::-webkit-details-marker { display: none; }
 .avatar-pick .btn { cursor: pointer; }
 .person-title { display: flex; align-items: center; gap: 12px; }
 .person-title .avatar { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8); }
+/* Profile picture cropper */
+.cropper { z-index: 80; }
+.crop-card { width: min(360px, calc(100vw - 32px)); background: var(--surface-solid); color: var(--ink); border-radius: 20px; padding: 18px; display: grid; gap: 10px; }
+.crop-card h2, .crop-card p { margin: 0; }
+.crop-frame { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 14px; background: #0b1724; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.crop-frame img { position: absolute; left: 0; top: 0; max-width: none; pointer-events: none; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(4, 14, 26, 0.55); outline: 2px solid rgba(255, 255, 255, 0.9); outline-offset: -2px; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.crop-zoom input { flex: 1; }
+.crop-frame img { max-height: none; max-width: none; border-radius: 0; object-fit: fill; }
+.crop-card button.quiet { color: var(--ink); background: var(--sunken); border-color: var(--line); }
