@@ -113,3 +113,31 @@ export async function removeStored(url: string) {
   if (url.startsWith('sbv:')) await supabase.storage.from(VIDEO_BUCKET).remove([url.slice(4)])
   else if (url.startsWith('sb:')) await supabase.storage.from(BUCKET).remove([url.slice(3)])
 }
+
+/** Is this a Google Photos link, whose pictures we can look up (api/google-photo.ts)? */
+export const isGooglePhotos = (u: string) => /^https:\/\/(photos\.app\.goo\.gl|photos\.google\.com)\//.test(u)
+
+const looked = new Map<string, Promise<string[]>>()
+function lookUp(u: string): Promise<string[]> {
+  let p = looked.get(u)
+  if (!p) {
+    p = fetch(`/api/google-photo?u=${encodeURIComponent(u)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((x: { photos?: string[] }) => (x.photos ?? []).filter((a) => a.startsWith('https://lh3.googleusercontent.com/')))
+    looked.set(u, p)
+    p.catch(() => looked.delete(u)) // try again next time
+    setTimeout(() => looked.delete(u), 25 * 60 * 1000)
+  }
+  return p
+}
+/** The pictures behind a shared link: undefined while looking, empty if there are none to show. */
+export function useLinkedPhotos(u: string): string[] | undefined {
+  const [found, setFound] = useState<string[] | undefined>(isGooglePhotos(u) ? undefined : [])
+  useEffect(() => {
+    if (!isGooglePhotos(u)) { setFound([]); return }
+    let alive = true
+    lookUp(u).then((x) => alive && setFound(x), () => alive && setFound([]))
+    return () => { alive = false }
+  }, [u])
+  return found
+}
