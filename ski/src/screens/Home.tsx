@@ -12,6 +12,8 @@ import { coverage } from './Gear'
 import { currentSeason, seasonOf } from './Log'
 import { UpcomingDays } from './Profile'
 import { visited } from '../lib/visited'
+import { INTERESTS, tailored, wants } from '../lib/prefs'
+import type { Interest } from '../lib/types'
 import { careDue } from '../lib/careLog'
 import { ACHIEVEMENTS, EMPTY_VALLEY, logStats, type Ach } from '../data/valley'
 
@@ -42,17 +44,28 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const valleyDone = ach.filter((a) => valley.done[a.id] || a.auto?.(stats).done).length
   const valleyTotal = ach.length
 
-  const tiles: { id: string; title: string; stat: string; sub: string }[] = [
-    { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up' },
-    { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}` },
-    { id: 'valley', title: 'Valley', stat: `${valleyDone}/${valleyTotal}`, sub: 'achievements' },
-    { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}` },
-    { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready' },
-    { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready' },
-    { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy' },
-    { id: 'care', title: 'Care', stat: String(careDueN), sub: careDueN === 1 ? 'thing due' : careDueN ? 'things due' : '12 care guides' },
-    { id: 'resorts', title: 'Resorts', stat: String(RESORTS.length), sub: 'resorts and glaciers' },
+  const allTiles: { id: string; title: string; stat: string; sub: string; need: Interest }[] = [
+    { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up', need: 'trips' },
+    { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}`, need: 'log' },
+    { id: 'valley', title: 'Valley', stat: `${valleyDone}/${valleyTotal}`, sub: 'achievements', need: 'valley' },
+    { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}`, need: 'log' },
+    { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready', need: 'gear' },
+    { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready', need: 'gear' },
+    { id: 'shop', title: 'Shop', stat: String(toBuy), sub: toBuy === 1 ? 'thing to buy' : 'things to buy', need: 'gear' },
+    { id: 'care', title: 'Care', stat: String(careDueN), sub: careDueN === 1 ? 'thing due' : careDueN ? 'things due' : '12 care guides', need: 'care' },
+    { id: 'resorts', title: 'Resorts', stat: String(RESORTS.length), sub: 'resorts and glaciers', need: 'resorts' },
   ]
+  const tiles = allTiles.filter((t) => wants(p, t.need))
+  const QUICK: { go: string; ico: string; label: string; need: Interest }[] = [
+    { go: 'log', ico: '✎', label: 'Log a day', need: 'log' },
+    { go: 'trips', ico: '✈', label: 'Plan a trip', need: 'trips' },
+    { go: 'valley', ico: '🏔', label: 'Next achievement', need: 'valley' },
+    { go: 'resorts', ico: '❄', label: 'Snow depth', need: 'resorts' },
+    { go: 'shop', ico: '◎', label: 'Shopping list', need: 'gear' },
+    { go: 'care', ico: '🛠', label: 'Care guides', need: 'care' },
+  ]
+  const quick = QUICK.filter((q) => wants(p, q.need)).slice(0, 4)
+  const others = (Object.keys(INTERESTS) as Interest[]).filter((i) => !wants(p, i))
 
   return (
     <>
@@ -68,13 +81,18 @@ export default function Home({ go }: { go: (h: string) => void }) {
       </div>
 
       <nav className="quick" aria-label="Quick actions">
-        <button type="button" onClick={() => go('log')}><span aria-hidden="true">✎</span>Log a day</button>
-        <button type="button" onClick={() => go('trips')}><span aria-hidden="true">✈</span>Plan a trip</button>
-        <button type="button" onClick={() => go('resorts')}><span aria-hidden="true">❄</span>Snow depth</button>
-        <button type="button" onClick={() => go('shop')}><span aria-hidden="true">◎</span>Shopping list</button>
+        {quick.map((q) => <button key={q.go} type="button" onClick={() => go(q.go)}><span aria-hidden="true">{q.ico}</span>{q.label}</button>)}
       </nav>
 
-      {next ? (
+      {p && !tailored(p) && (
+        <a className="guide-link personalise" href="#personalise">
+          <span className="guide-link-ico" aria-hidden="true">✨</span>
+          <span><b>Make Ski Base yours</b><span className="small muted" style={{ display: 'block' }}>Four quick questions, and the app puts what you care about first.</span></span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
+
+      {wants(p, 'trips') && (next ? (
         <button type="button" className="next-trip" onClick={() => go(`trip-${next.id}`)}>
           <span className="next-count"><b className="num">{Math.max(0, until)}</b>{until > 0 ? (until === 1 ? 'day to go' : 'days to go') : 'on now'}</span>
           <span className="next-main">
@@ -86,7 +104,7 @@ export default function Home({ go }: { go: (h: string) => void }) {
         </button>
       ) : (
         <div className="empty"><h3>No trip planned</h3><p>Plan one and the forecast, avalanche level and the way there show up here.</p><div><button type="button" onClick={() => go('trips')}>Plan a trip</button></div></div>
-      )}
+      ))}
 
       <section className="tiles" aria-label="Sections">
         {tiles.map((t) => (
@@ -114,6 +132,14 @@ export default function Home({ go }: { go: (h: string) => void }) {
           <b>{resortById(last.resortId)?.name ?? last.place}</b>
           <span className="small muted">{fmtDate(last.date, { weekday: 'long', day: 'numeric', month: 'long' })}{last.highlight ? ` · ${last.highlight}` : ''}</span>
         </a>
+      )}
+      {others.length > 0 && (
+        <section className="stack" style={{ gap: 6 }}>
+          <div className="between"><h2>Discover more</h2><a className="small" href="#more">All sections ›</a></div>
+          <div className="chips">
+            {others.map((i) => <a key={i} className="tag discover" href={`#${i === 'gear' ? 'gear' : i}`}>{INTERESTS[i].ico} {INTERESTS[i].title}</a>)}
+          </div>
+        </section>
       )}
     </>
   )

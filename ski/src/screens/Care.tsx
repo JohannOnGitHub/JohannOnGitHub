@@ -25,6 +25,12 @@ function Hub() {
   const gearAll = useStore((s) => s.gear)
   const daysAll = useStore((s) => s.days)
   const due = useMemo(() => careDue(live(gearAll), live(daysAll)), [gearAll, daysAll])
+  const profiles = useStore((s) => s.profile)
+  const styles = live(profiles)[0]?.styles ?? []
+  // Guides that matter most for how you ski come first.
+  const boost: Record<string, string[]> = { touring: ['skins', 'avalanche', 'bindings'], freeride: ['avalanche', 'base', 'edges'], park: ['edges', 'base', 'boots'], piste: ['wax', 'edges'] }
+  const top = [...new Set(styles.flatMap((s) => boost[s] ?? []))]
+  const ordered = [...CARE_TOPICS].sort((a, b) => (a.id === 'season' ? -1 : b.id === 'season' ? 1 : 0) || ((top.indexOf(a.id) + 1 || 99) - (top.indexOf(b.id) + 1 || 99)))
   return (
     <>
       <div className="head">
@@ -56,7 +62,7 @@ function Hub() {
       </section>
 
       <div className="care-grid">
-        {CARE_TOPICS.map((c) => (
+        {ordered.map((c) => (
           <a key={c.id} className="care-card" href={`#care-${c.id}`}>
             <div className="guide-art">{ART[c.art]()}</div>
             <div>

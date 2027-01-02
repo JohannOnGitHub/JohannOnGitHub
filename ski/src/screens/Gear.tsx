@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { STATUS, StatusSelect, toast } from '../components/ui'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
-import { live, newId, upsert, useStore } from '../lib/store'
+import { getState, live, newId, upsert, useStore } from '../lib/store'
 import { ensurePicks } from '../lib/research'
 import { KIT_PAGES, SubNav } from '../components/SubNav'
 import type { CareEntry, CareKind, Discipline, GearItem, Status } from '../lib/types'
 import { CARE_KIND, skiDaysSince } from '../lib/careLog'
+import { firstDiscipline } from '../lib/prefs'
 
 export const DISCIPLINES: Record<Discipline | 'shared', string> = {
   allmountain: 'All mountain & freeride',
@@ -23,7 +24,12 @@ export function coverage(items: GearItem[]) {
 export default function Gear() {
   const all = useStore((s) => s.gear)
   const gear = useMemo(() => live(all), [all])
-  const [tab, setTab] = useState<Discipline | 'shared'>('allmountain')
+  const profiles = useStore((s) => s.profile)
+  const me = useMemo(() => live(profiles)[0], [profiles])
+  const [tab, setTab] = useState<Discipline | 'shared'>(() => firstDiscipline(live(getState().profile)[0]?.styles))
+  const [allKinds, setAllKinds] = useState(false)
+  // Only the kinds of skiing you do (plus shared gear), unless you ask for all.
+  const mine = (d: Discipline | 'shared') => d === 'shared' || allKinds || !me?.styles.length || me.styles.some((s) => (s === 'park' ? 'park' : s === 'touring' ? 'touring' : 'allmountain') === d)
   const shown = gear.filter((g) => g.discipline === tab)
 
   return (
@@ -38,7 +44,7 @@ export default function Gear() {
       <SubNav label="Kit" items={KIT_PAGES} current="gear" />
 
       <div className="kit-cards">
-        {(['allmountain', 'park', 'touring', 'shared'] as (Discipline | 'shared')[]).map((d) => {
+        {(['allmountain', 'park', 'touring', 'shared'] as (Discipline | 'shared')[]).filter(mine).map((d) => {
           const c = coverage(gear.filter((g) => g.discipline === d))
           const missing = gear.filter((g) => g.discipline === d && g.essential && g.status === 'missing').length
           const unknown = gear.filter((g) => g.discipline === d && g.status === 'unknown').length
@@ -59,6 +65,9 @@ export default function Gear() {
         })}
       </div>
 
+      {!allKinds && (['allmountain', 'park', 'touring'] as Discipline[]).some((d) => !mine(d)) && (
+        <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAllKinds(true)}>Show gear for other kinds of skiing</button>
+      )}
       <section className="panel">
         <div className="between">
           <h2>{DISCIPLINES[tab]}</h2>

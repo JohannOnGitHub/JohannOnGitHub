@@ -14,6 +14,8 @@ import { RecordsSection } from './Records'
 type Row = Ach & { custom?: boolean; edited?: boolean; autoDone: boolean; progress?: string; done?: ValleyDone }
 const TRAIL_IDS = Object.keys(TRAILS) as Trail[]
 const today = () => new Date().toISOString().slice(0, 10)
+/** The trail to open first: the user's main kind of skiing. */
+const firstTrail = (styles: string[]): Trail => (styles[0] === 'park' ? 'freestyle' : styles[0] === 'freeride' ? 'freeride' : styles[0] === 'touring' ? 'touring' : 'piste')
 
 function rowsFor(v: V, stats: LogStats): Row[] {
   const base: Ach[] = [...ACHIEVEMENTS, ...v.custom]
@@ -33,7 +35,7 @@ export default function Valley() {
   const p = useMemo(() => live(profiles)[0], [profiles])
   const daysAll = useStore((s) => s.days)
   const days = useMemo(() => live(daysAll), [daysAll])
-  const [trail, setTrail] = useState<Trail>('piste')
+  const [trail, setTrailState] = useState<Trail>(() => firstTrail(live(profiles)[0]?.styles ?? []))
   if (!p) return null
   const v: V = { ...EMPTY_VALLEY, ...p.valley }
   const setV = (x: Partial<V>) => upsert('profile', { ...p, valley: { ...v, ...x } })
@@ -41,20 +43,30 @@ export default function Valley() {
   const rows = rowsFor(v, stats)
   const visible = rows.filter((r) => !v.hidden.includes(r.id))
   const done = visible.filter(isDone).length
+  const next = visible.find((r) => r.trail === trail && !isDone(r))
+  const setTrail = (t: Trail) => {
+    setTrailState(t)
+    // Keep the chosen trail's next step and list in sight, below the sticky sub-tabs.
+    requestAnimationFrame(() => document.getElementById('valley-next')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  }
+  const markNext = () => {
+    if (!next) return
+    setV({ done: { ...v.done, [next.id]: { date: new Date().toISOString().slice(0, 10), place: '', note: '' } } })
+    toast(`🏆 ${next.title}!`)
+  }
 
   return (
     <>
-      <div className="head">
+      <div className="head head-compact">
         <div>
           <div className="label">Milestones</div>
           <h1>Valley of Achievements</h1>
-          <p>Four trails up the valley, ten milestones on each. Some tick themselves from your ski log; tap the rest when you've done them.</p>
+          <p className="hide-phone">Four trails up the valley, ten milestones on each. Some tick themselves from your ski log; tap the rest when you've done them.</p>
         </div>
       </div>
       <SubNav label="Log" items={LOG_PAGES} current="valley" />
 
       <section className="panel valley-panel">
-        <ValleyArt rows={visible} trail={trail} onTrail={setTrail} />
         <div className="valley-legend">
           {TRAIL_IDS.map((t) => {
             const tr = visible.filter((r) => r.trail === t)
@@ -66,6 +78,22 @@ export default function Valley() {
             )
           })}
         </div>
+        <div id="valley-next" className="valley-next" style={{ ['--trail' as string]: TRAILS[trail].color }}>
+          {next ? (
+            <>
+              <span className="label">Next on the {TRAILS[trail].name.toLowerCase()} trail</span>
+              <b>{next.title}</b>
+              <span className="small">{next.how}{next.auto && next.progress ? ` · ${next.progress}` : ''}</span>
+              <div className="row">
+                {!next.auto && <button type="button" onClick={markNext}>I did it</button>}
+                <a className="btn ghost" href="#valley-list" onClick={(e) => { e.preventDefault(); document.getElementById('valley-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>All {visible.filter((r) => r.trail === trail).length} on this trail ↓</a>
+              </div>
+            </>
+          ) : (
+            <><span className="label">{TRAILS[trail].name} trail</span><b>🏁 Summit reached: every achievement done</b><span className="small">Add your own below to keep climbing.</span></>
+          )}
+        </div>
+        <ValleyArt rows={visible} trail={trail} onTrail={setTrail} />
         <p className="small muted" style={{ textAlign: 'center', margin: 0 }}>{done} of {visible.length} achievements reached</p>
       </section>
 
@@ -140,7 +168,7 @@ function TrailList({ p, v, setV, rows, trail }: { p: Profile; v: V; setV: (x: Pa
     }
   }
   return (
-    <section className="panel">
+    <section className="panel" id="valley-list">
       <div className="between">
         <h2 style={{ color: TRAILS[trail].color }}>{TRAILS[trail].name} trail</h2>
         <span className="small muted">{TRAILS[trail].blurb}</span>

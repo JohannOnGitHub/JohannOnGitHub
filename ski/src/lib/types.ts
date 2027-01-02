@@ -106,7 +106,14 @@ export type Profile = Rec & {
   achievements?: { id: string; title: string; date: string; note: string }[]
   valley?: Valley
   injuries?: Injury[]
+  interests?: Interest[] // what they want Ski Base for (from the first questions); unset = everything
+  company?: 'solo' | 'friends' | 'family'
+  pinned?: string[] // extra main tabs they added themselves
+  unpinned?: string[] // main tabs they removed themselves
+  tourDone?: boolean
 }
+
+export type Interest = 'trips' | 'log' | 'valley' | 'gear' | 'care' | 'resorts'
 
 export type Injury = {
   id: string

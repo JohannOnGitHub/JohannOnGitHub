@@ -20,14 +20,10 @@ import Trips from './screens/Trips'
 import Valley from './screens/Valley'
 import Care from './screens/Care'
 import { tabOf } from './components/SubNav'
+import More from './screens/More'
+import { Tour } from './components/Tour'
+import { visibleTabs, wants } from './lib/prefs'
 
-const TABS = [
-  { id: 'home', label: 'Home', ico: '⌂' },
-  { id: 'trips', label: 'Trips', ico: '✈' },
-  { id: 'log', label: 'Log', ico: '✎' },
-  { id: 'kit', label: 'Kit', ico: '⛷' },
-  { id: 'resorts', label: 'Resorts', ico: '▲' },
-] as const
 
 const readHash = () => location.hash.replace(/^#/, '') || 'home'
 
@@ -78,6 +74,18 @@ function Shell() {
   }, [ready, days, myResorts, tripsAll])
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
+  if (route === 'personalise' && profile) return <Onboarding again />
+
+  // Tabs follow the first answers; everything else is under More.
+  const shown = visibleTabs(profile)
+  const TABS = [
+    { id: 'home', label: 'Home', ico: '⌂' },
+    ...shown,
+    { id: 'more', label: 'More', ico: '☰' },
+  ]
+  // A tab opens on the part you chose: the Valley rather than Days, Care rather than Gear.
+  const landing = (id: string) => (id === 'log' && !wants(profile, 'log') && wants(profile, 'valley') ? 'valley' : id === 'kit' && !wants(profile, 'gear') && wants(profile, 'care') ? 'care' : id)
+  const tabNow = TABS.some((t) => t.id === tab) ? tab : tab === 'profile' ? 'profile' : 'more'
 
   // Tapping the section you're in takes you back to its top (and out of a trip to the list).
   const toTop = (e: React.MouseEvent, id: string) => {
@@ -93,7 +101,7 @@ function Shell() {
           <a className="brand-link" href="#home" aria-label="Ski Base home" onClick={(e) => toTop(e, 'home')}><Brand /></a>
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (
-              <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? 'page' : undefined} onClick={(e) => toTop(e, t.id)}>
+              <a key={t.id} href={`#${landing(t.id)}`} aria-current={tabNow === t.id ? 'page' : undefined} onClick={(e) => toTop(e, t.id)} data-tab={t.id}>
                 <span className="ico" aria-hidden="true">{t.ico}</span>
                 {t.label}
               </a>
@@ -124,9 +132,11 @@ function Shell() {
             : section === 'resorts' ? <Resorts go={go} />
             : section === 'shop' ? <Shop />
             : section === 'profile' ? <Me />
+            : section === 'more' ? <More />
             : <Home go={go} />}
         </main>
       </div>
+      {profile && profile.onboarded && profile.interests && !profile.tourDone && route === 'home' && <Tour p={profile} />}
       <Toaster />
     </>
   )

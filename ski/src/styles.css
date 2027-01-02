@@ -724,3 +724,53 @@ details.sources summary::-webkit-details-marker { display: none; }
 .thumb-link small { font-size: 0.62rem; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lightbox video { max-width: 100%; max-height: 80vh; border-radius: 6px; background: #000; }
 .ach-media .photos .thumb { width: 64px; height: 64px; }
+
+/* Valley on phones: next step visible without scrolling */
+.valley-next { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--sunken); border-left: 4px solid var(--trail); scroll-margin-top: 130px; scroll-margin-bottom: 110px; }
+.valley-next b { font-size: 1.05rem; }
+.valley-next .row { margin-top: 6px; }
+#valley-list { scroll-margin-top: 130px; }
+@media (max-width: 640px) {
+  main > .head.head-compact { min-height: 120px; }
+  .hide-phone { display: none; }
+  .valley-art { max-height: 30vh; }
+  .valley-trail-btn { padding: 6px 2px; font-size: 0.8rem; }
+}
+
+/* ---------- First-run questions ---------- */
+.quiz { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg, #eef4fa); display: grid; align-content: start; }
+.quiz-scene { position: absolute; left: 0; right: 0; top: 0; height: 34vh; min-height: 200px; }
+.quiz-card { position: relative; margin: max(22vh, 140px) auto 24px; width: min(560px, calc(100% - 24px)); background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; }
+.quiz-card h1 { color: var(--ink); font-size: 1.7rem; margin: 0; }
+.quiz-card > p { margin: 0; color: var(--muted); }
+.quiz-card .hero-eyebrow { color: var(--accent); text-shadow: none; }
+.quiz-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.quiz-progress i { height: 5px; border-radius: 99px; background: var(--sunken); }
+.quiz-progress i.on { background: var(--accent); }
+.quiz-options { display: grid; gap: 8px; }
+.quiz-opt { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; padding: 12px; min-height: 0; border-radius: 14px; background: var(--sunken); color: var(--ink); border: 2px solid transparent; font-weight: 400; }
+.quiz-opt b { display: block; }
+.quiz-opt small { display: block; color: var(--muted); font-size: 0.82rem; }
+.quiz-opt[aria-pressed='true'] { border-color: var(--accent); background: var(--surface); }
+.quiz-opt[aria-pressed='true'] .quiz-ico { background: var(--accent); color: #fff; }
+.quiz-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.3rem; background: var(--surface); }
+.quiz-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; position: sticky; bottom: 0; background: var(--surface); padding-top: 8px; }
+.quiz-nav button:not(.link) { min-width: 130px; }
+
+/* ---------- More ---------- */
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.more-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px; border-radius: 14px; background: var(--sunken); color: var(--ink); text-decoration: none; }
+.more-card b, .more-card small { display: block; }
+.more-card small { color: var(--muted); font-size: 0.82rem; }
+.more-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* ---------- Tour ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(6, 16, 30, 0.62); outline: 3px solid #fff; transition: all 0.25s ease; pointer-events: none; }
+.tour-card { position: fixed; left: 12px; right: 12px; margin: 0 auto; max-width: 420px; background: var(--surface); border-radius: 16px; padding: 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); display: grid; gap: 6px; color: var(--ink); }
+.tour-card b { font-size: 1.15rem; }
+.tour-card p { margin: 0 0 6px; color: var(--muted); }
+.tag.discover { text-decoration: none; padding: 8px 12px; font-size: 0.85rem; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
+.guide-link.personalise { border: 2px solid var(--accent); }

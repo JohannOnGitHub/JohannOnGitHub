@@ -27,7 +27,7 @@ export default function Resorts({ go }: { go: (h: string) => void }) {
     for (const d of live(daysAll)) if (d.resortId) m.set(d.resortId, (m.get(d.resortId) ?? 0) + 1)
     return m
   }, [daysAll])
-  const [tags, setTags] = useState<Tag[]>([])
+  const [tags, setTags] = useState<Tag[]>(() => (live(getState().profile)[0]?.company === 'family' ? ['family'] : []))
   const [country, setCountry] = useState<Country | 'all'>('all')
   const [sort, setSort] = useState<Sort>('km')
   const [q, setQ] = useState('')
