@@ -113,6 +113,7 @@ export type Profile = Rec & {
   pinned?: string[] // extra main tabs they added themselves
   unpinned?: string[] // main tabs they removed themselves
   tourDone?: boolean
+  communityOff?: boolean // left the community: don't add them back automatically
   seenUpdate?: number // the "Ski Base has been updated" welcome: 1 once shown
 }
 

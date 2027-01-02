@@ -7,6 +7,7 @@ import { CLOUD, useAuth } from './lib/cloud'
 import { live, useBackend, useStore } from './lib/store'
 import { tidyPlaces } from './lib/places'
 import { autoLogTrips } from './lib/autoLog'
+import { ensureMember } from './lib/social'
 import Clothing from './screens/Clothing'
 import Gear from './screens/Gear'
 import Home from './screens/Home'
@@ -75,6 +76,11 @@ function Shell() {
   useEffect(() => {
     if (ready) void tidyPlaces().then(() => autoLogTrips())
   }, [ready, days, myResorts, tripsAll])
+  // Everyone is part of the community by default (see lib/social.ts); posts stay opt-in.
+  const memberKey = profile && `${profile.onboarded}|${profile.name}|${profile.level}|${profile.styles.join()}|${profile.homeCountry}|${profile.communityOff}`
+  useEffect(() => {
+    if (CLOUD && ready && profile?.onboarded) void ensureMember(profile)
+  }, [ready, memberKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
   if (route === 'personalise' && profile) return <Onboarding again />

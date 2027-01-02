@@ -6,13 +6,20 @@ import { SKI_TYPE, toast } from '../components/ui'
 import { FLAG } from '../data/resorts'
 import { CLOUD } from '../lib/cloud'
 import {
-  addComment, ago, comments as loadComments, deleteComment, feed, FEED_PAGE, leaveFeed, myPerson, person as loadPerson, savePerson, share, unshare,
+  addComment, ago, removeAvatar, uploadAvatar, comments as loadComments, deleteComment, feed, FEED_PAGE, leaveFeed, myPerson, person as loadPerson, savePerson, share, unshare,
   type Comment, type Person, type Post,
 } from '../lib/social'
-import { live, newId, useStore } from '../lib/store'
+import { getState, live, newId, upsert, useStore } from '../lib/store'
+import { usePhotoSrc } from '../lib/photos'
 import type { SkiType } from '../lib/types'
 
 const flag = (c?: string | null) => (c && c in FLAG ? FLAG[c as keyof typeof FLAG] : '')
+/** A skier's picture, or their initial. */
+function Avatar({ p, size = '' }: { p?: Pick<Person, 'name' | 'photo'> | null; size?: '' | 'sm' | 'lg' }) {
+  const src = usePhotoSrc(p?.photo ? `sb:${p.photo}` : '')
+  return <span className={`avatar ${size}`} aria-hidden="true">{src ? <img src={src} alt="" /> : p?.name?.[0]?.toUpperCase()}</span>
+}
+
 const KIND: Record<Post['kind'], string> = { day: 'Ski day', skill: 'Skill', note: 'Post' }
 
 export default function Feed({ route }: { route: string }) {
@@ -48,6 +55,13 @@ export function FeedSection() {
   return (
     <section className="stack home-feed" aria-label="Feed">
       <div className="between"><h2>Feed</h2><a className="small" href="#feed">Open the feed ›</a></div>
+      {me && !me.photo && (
+        <a className="guide-link" href={`#feed-u-${me.user_id}`}>
+          <Avatar p={me} />
+          <span><b>You're part of the Ski Base community</b><span className="small muted" style={{ display: 'block' }}>Add a profile picture so other skiers recognise you.</span></span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
       {me === undefined ? <p className="muted center">Loading…</p> : <>{me ? <Composer me={me} /> : <Join onJoined={setMe} />}<Posts me={me} /></>}
     </section>
   )
@@ -60,23 +74,40 @@ function Join({ onJoined, initial, onCancel }: { onJoined: (p: Person) => void; 
   const p = useMemo(() => live(profiles)[0], [profiles])
   const [name, setName] = useState(initial?.name ?? p?.name ?? '')
   const [bio, setBio] = useState(initial?.bio ?? '')
+  const [photo, setPhoto] = useState<string | null>(initial?.photo ?? null)
   const [busy, setBusy] = useState(false)
+  const [up, setUp] = useState(false)
+  const pick = async (f?: File) => {
+    if (!f) return
+    setUp(true)
+    try { setPhoto(await uploadAvatar(f)) } catch (e) { toast((e as Error).message) } finally { setUp(false) }
+  }
   const go = async () => {
     if (!name.trim()) return toast('Add the name other skiers will see')
     setBusy(true)
     try {
-      onJoined(await savePerson({ name, bio: bio.trim().slice(0, 200), level: p?.level ?? null, styles: p?.styles ?? [], country: p?.homeCountry ?? null, rank: null }))
-      toast(initial ? 'Profile saved' : 'Welcome to the community')
+      if (p?.communityOff) upsert('profile', { ...p, communityOff: false })
+      onJoined(await savePerson({ name, bio: bio.trim().slice(0, 200), level: p?.level ?? null, styles: p?.styles ?? [], country: p?.homeCountry ?? null, rank: null, photo }))
+      if (initial?.photo && initial.photo !== photo) void removeAvatar(initial.photo)
+      toast(initial ? 'Profile saved' : 'Welcome back to the community')
     } catch (e) { toast((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <section className="panel stack">
-      <h2>{initial ? 'Your community profile' : 'Join the community'}</h2>
-      {!initial && <p className="small">Everyone signed in to Ski Base will see your name, level, kinds of skiing and country, and whatever you share. Your log, trips and gear stay private: you choose each day or skill to share.</p>}
+      <h2>{initial ? 'Your community profile' : 'Rejoin the community'}</h2>
+      {!initial && <p className="small">You left the community. Rejoin to see who's who and to comment. Everyone signed in to Ski Base sees your name, picture, level, kinds of skiing and country, and whatever you choose to share. Your log, trips and gear stay private.</p>}
+      <div className="avatar-pick">
+        <Avatar p={{ name: name || '?', photo }} size="lg" />
+        <label className="btn quiet">
+          {up ? 'Uploading…' : photo ? 'Change picture' : 'Add a profile picture'}
+          <input type="file" accept="image/*" hidden disabled={up} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        {photo && <button type="button" className="link" onClick={() => setPhoto(null)}>Remove</button>}
+      </div>
       <div className="field"><label className="label" htmlFor="j-name">Name shown to others</label><input id="j-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" /></div>
       <div className="field"><label className="label" htmlFor="j-bio">About you (optional)</label><input id="j-bio" maxLength={200} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Home mountain, favourite snow…" /></div>
       <div className="row">
-        <button type="button" onClick={go} disabled={busy}>{busy ? 'Saving…' : initial ? 'Save' : 'Join the community'}</button>
+        <button type="button" onClick={go} disabled={busy || up}>{busy ? 'Saving…' : initial ? 'Save' : 'Rejoin'}</button>
         {onCancel && <button type="button" className="quiet" onClick={onCancel}>Cancel</button>}
       </div>
     </section>
@@ -90,7 +121,7 @@ function Composer({ me }: { me: Person }) {
   const [text, setText] = useState('')
   const [media, setMedia] = useState<Media[]>([])
   const [busy, setBusy] = useState(false)
-  if (!open) return <button type="button" className="composer-open" onClick={() => setOpen(true)}><span className="avatar">{me.name[0]?.toUpperCase()}</span><span>Share something with other skiers…</span></button>
+  if (!open) return <button type="button" className="composer-open" onClick={() => setOpen(true)}><Avatar p={me} /><span>Share something with other skiers…</span></button>
   const post = async () => {
     if (!text.trim() && !media.length) return
     setBusy(true)
@@ -145,7 +176,7 @@ function Who({ p, when }: { p?: Person; when: string }) {
   if (!p) return null
   return (
     <a className="who" href={`#feed-u-${p.user_id}`}>
-      <span className="avatar">{p.name[0]?.toUpperCase()}</span>
+      <Avatar p={p} />
       <span><b>{p.name}</b> {flag(p.country)}<small>{[p.level, ago(when)].filter(Boolean).join(' · ')}</small></span>
     </a>
   )
@@ -197,7 +228,7 @@ function Thread({ post, me, onCount }: { post: Post; me: Person | null; onCount:
     <div className="thread">
       {list === null ? <p className="small muted">Loading…</p> : list.map((c) => (
         <div key={c.id} className="comment">
-          <a href={`#feed-u-${c.user_id}`} className="avatar sm">{c.person?.name[0]?.toUpperCase()}</a>
+          <a href={`#feed-u-${c.user_id}`} className="avatar-link"><Avatar p={c.person} size="sm" /></a>
           <div>
             <p><a href={`#feed-u-${c.user_id}`}><b>{c.person?.name}</b></a> <span className="small muted">{ago(c.created_at)}</span></p>
             <p className="post-body">{c.body}</p>
@@ -210,7 +241,7 @@ function Thread({ post, me, onCount }: { post: Post; me: Person | null; onCount:
           <input aria-label="Write a comment" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a comment…" />
           <button type="submit" disabled={busy || !text.trim()}>Send</button>
         </form>
-      ) : <p className="small muted">Join the community (top of the feed) to comment.</p>}
+      ) : <p className="small muted">Rejoin the community (top of the feed) to comment.</p>}
     </div>
   )
 }
@@ -224,7 +255,12 @@ function PersonPage({ id, me, onMe }: { id: string; me: Person | null; onMe: (p:
   const isMe = me?.user_id === id
   const leave = async () => {
     if (!confirm('Leave the community? Your community profile, everything you shared and your comments are removed. Your own log, trips and skills stay as they are.')) return
-    try { await leaveFeed(); onMe(null); toast('You left the community'); location.hash = 'feed' } catch (e) { toast((e as Error).message) }
+    try {
+      await leaveFeed()
+      const prof = live(getState().profile)[0]
+      if (prof) upsert('profile', { ...prof, communityOff: true })
+      onMe(null); toast('You left the community'); location.hash = 'feed'
+    } catch (e) { toast((e as Error).message) }
   }
   if (p === undefined) return <p className="muted center">Loading…</p>
   if (!p) return <div className="empty"><h3>This skier isn't on the feed</h3><div><a className="btn" href="#feed">Back to the feed</a></div></div>
@@ -233,7 +269,7 @@ function PersonPage({ id, me, onMe }: { id: string; me: Person | null; onMe: (p:
       <div className="head head-compact">
         <div>
           <a className="mastery-back" href="#feed">‹ Feed</a>
-          <h1>{p.name} {flag(p.country)}</h1>
+          <div className="person-title"><Avatar p={p} size="lg" /><h1>{p.name} {flag(p.country)}</h1></div>
           <p>{[p.level, p.styles.map((s) => SKI_TYPE[s as SkiType] ?? s).join(', ')].filter(Boolean).join(' · ')}</p>
           {p.bio && <p>{p.bio}</p>}
         </div>

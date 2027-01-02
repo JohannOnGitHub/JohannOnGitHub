@@ -960,3 +960,11 @@ details.sources summary::-webkit-details-marker { display: none; }
   .line-tabs .ring { width: 40px; height: 40px; font-size: 1.05rem; }
   .mastery-head p { font-size: 0.95rem; }
 }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.lg { width: 72px; height: 72px; font-size: 1.6rem; }
+.avatar-link { text-decoration: none; }
+.avatar-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.avatar-pick .btn { cursor: pointer; }
+.person-title { display: flex; align-items: center; gap: 12px; }
+.person-title .avatar { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8); }
