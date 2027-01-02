@@ -18,6 +18,7 @@ const ladder = (trail: Trail, id: string, icon: string, name: string, steps: Ste
 const badges = (trail: Trail, id: string, icon: string, name: string, steps: Step[]): Line => ({ id, trail, name, icon, ladder: false, steps })
 
 export const RUN_IDS = ['sarenne', 'tunnel', 'chavanette', 'bellevarde', 'grandcouloir', 'harakiri', 'streif', 'gamsleiten', 'langerzug', 'lauberhorn', 'blackwall', 'saslong', 'stelvio', 'granrisa', 'kandahar', 'vaggen'].map((x) => `p-run-${x}`)
+export const FREERIDE_RUN_IDS = ['valleeblanche', 'vallons', 'charvet', 'pasdechevre', 'cosmiques', 'arbi', 'becdesrosses', 'laub', 'gemsstock', 'schindlerkar', 'valluga', 'wildseeloder'].map((x) => `f-run-${x}`)
 
 /** In order of how you'd climb them; the first line of each mastery opens first. */
 export const LINES: Line[] = [
@@ -35,6 +36,7 @@ export const LINES: Line[] = [
   ladder('freeride', 'drops', '🪂', 'Drops', bands('f-drop')),
   ladder('freeride', 'steeps', '📐', 'Steep slopes', bands('f-slope')),
   badges('freeride', 'terrain', '🌲', 'Wild snow', ach('f-side', 'f-slush', 'f-crud', 'f-trees', 'f-faceshot', 'f-trees2', 'f-pillow')),
+  badges('freeride', 'classics', '🏔️', 'Legendary runs', ach(...FREERIDE_RUN_IDS)),
   badges('freeride', 'lines', '🗻', 'Big mountain', ach('f-hike', 'f-couloir', 'f-steepcouloir', 'f-bigline', 'f-double', 'f-spine', 'f-nostop')),
   ladder('freeride', 'wildtricks', '🌀', 'Off-piste spins', tricks(['180', '360', '540', '720'], 'natural')),
   badges('freeride', 'snowpro', '🛟', 'Avalanche skills', ach('f-kit', 'f-bulletin', 'f-course', 'f-guide', 'f-firstaid', 'f-course2', 'f-pit', 'f-multi')),

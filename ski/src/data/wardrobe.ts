@@ -52,7 +52,7 @@ export type Closet = { levels: Record<Trail, number>; sum: number; runs: number;
 export function closet(levels: Record<Trail, number>, rows: Row[]): Closet {
   const sum = Object.values(levels).reduce((a, b) => a + b, 0)
   const done = new Set(rows.filter((r) => r.isDone).map((r) => r.id))
-  const runs = rows.filter((r) => r.isDone && r.id.startsWith('p-run-')).length
+  const runs = rows.filter((r) => r.isDone && (r.id.startsWith('p-run-') || r.id.startsWith('f-run-'))).length
   const has = (i: Item) => {
     const n = i.need
     if (!n) return true

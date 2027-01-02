@@ -14,7 +14,7 @@ export const DIFFICULTY: Record<Level, string> = { 1: 'Easy', 2: 'Moderate', 3: 
 
 export const TRAILS: Record<Trail, { name: string; color: string; blurb: string }> = {
   piste: { name: 'Piste', color: '#2a7fd4', blurb: 'Carving, slalom, speed and legendary runs.' },
-  freeride: { name: 'Freeride', color: '#e0662f', blurb: 'Powder, steeps, drops and avalanche skills.' },
+  freeride: { name: 'Freeride', color: '#e0662f', blurb: 'Powder, steeps, drops, legendary runs and avalanche skills.' },
   freestyle: { name: 'Freestyle', color: '#8a4fd1', blurb: 'Tricks, jumps, rails and butters.' },
   touring: { name: 'Touring', color: '#2f9d62', blurb: 'Climbs, summits, huts and mountain skills.' },
   care: { name: 'Gear care', color: '#a8741a', blurb: 'Wax, edges, repairs and bindings.' },
@@ -82,8 +82,31 @@ const runAch = ([id, name, resort, country, level, km]: (typeof RUNS)[number]): 
   measure: km ? { label: 'Time, if you timed it', unit: 'min', lower: true, min: level, bands: RUN_KMH.map((v) => Math.round((km / v) * 600) / 10) } : undefined,
 })
 
+/** Legendary European freeride runs: ski one top to bottom. No timing off-piste.
+ * [id, name, resort, country, difficulty, what to know] */
+const OFF = 'Off-piste: avalanche kit, the day’s bulletin, and a guide unless you know it well.'
+const GLACIER = 'Glacier with crevasses: go with a mountain guide.'
+const FREERIDE_RUNS: [string, string, string, string, Level, string][] = [
+  ['valleeblanche', 'Vallée Blanche', 'Chamonix, from the Aiguille du Midi', 'France', 2, `About 20 km down the Mer de Glace. The ridge walk at the top is exposed. ${GLACIER}`],
+  ['vallons', 'Vallons de la Meije', 'La Grave', 'France', 3, `2,000 m of unpatrolled high mountain from the top lift, no pistes. ${OFF}`],
+  ['charvet', 'Tour du Charvet', 'Val d’Isère', 'France', 3, `A big off-piste classic off the Fornet side. ${OFF}`],
+  ['pasdechevre', 'Pas de Chèvre', 'Chamonix, Grands Montets', 'France', 4, `Steep couloirs onto the Mer de Glace. ${GLACIER}`],
+  ['cosmiques', 'Cosmiques Couloir', 'Chamonix, Aiguille du Midi', 'France', 5, `Around 45° with a rappel at the top. For expert ski mountaineers, or with a guide.`],
+  ['arbi', 'Vallon d’Arbi', 'Verbier', 'Switzerland', 3, `Open bowls and trees down to La Tzoumaz. ${OFF}`],
+  ['becdesrosses', 'Bec des Rosses', 'Verbier', 'Switzerland', 5, `The Xtreme Verbier contest face: cliffs, chutes and no room for a fall. ${OFF}`],
+  ['laub', 'Laub', 'Engelberg', 'Switzerland', 3, `One huge open face, about 1,000 m straight down. ${OFF}`],
+  ['gemsstock', 'Gemsstock', 'Andermatt', 'Switzerland', 4, `Steep, long north-facing lines off the top station. ${OFF}`],
+  ['schindlerkar', 'Schindlerkar', 'St Anton', 'Austria', 3, `A marked ski route: not groomed or patrolled, often big moguls or powder.`],
+  ['valluga', 'Valluga North', 'St Anton', 'Austria', 5, `Skis are only allowed up the top Valluga lift with a licensed guide. ${OFF}`],
+  ['wildseeloder', 'Wildseeloder', 'Fieberbrunn', 'Austria', 4, `The Freeride World Tour face. ${OFF}`],
+]
+const freerideRunAch = ([id, name, resort, country, level, note]: (typeof FREERIDE_RUNS)[number]): Ach => ({
+  id: `f-run-${id}`, trail: 'freeride', level, title: name, how: `${resort}, ${country}. Ski it top to bottom. ${note}`,
+})
+
 export const ACHIEVEMENTS: Ach[] = [
   ...RUNS.map(runAch),
+  ...FREERIDE_RUNS.map(freerideRunAch),
   // Piste: measured
   { id: 'p-speed', trail: 'piste', exp: true, title: 'Top speed', how: 'Your highest speed on a tracker app. Only on an empty, open piste with a clear view.', measure: { label: 'Top speed', unit: 'km/h', bands: [30, 50, 70, 90, 110], legacy: 100, auto: (s) => s.top } },
   { id: 'p-vertical', trail: 'piste', exp: true, title: 'Most vertical in a day', how: 'Metres skied downhill in one day, using the lifts.', measure: { label: 'Vertical', unit: 'm', bands: [2000, 5000, 8000, 12000, 18000] } },
