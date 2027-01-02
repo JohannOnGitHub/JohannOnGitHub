@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import { HomePicker, homeFields } from '../components/HomePicker'
 import { Scene, type Place } from '../components/Scene'
+import { Skier, SKIER_BOX } from '../components/Skier'
+import type { Worn } from '../data/wardrobe'
 import { toast } from '../components/ui'
 import { INTERESTS } from '../lib/prefs'
 import { importJson, live, upsert, useStore } from '../lib/store'
@@ -20,6 +22,12 @@ const COMPANY: Record<NonNullable<Profile['company']>, { title: string; text: st
   friends: { title: 'With friends', text: '', ico: '👯' },
   family: { title: 'With family and kids', text: 'Family-friendly resorts and kid stuff up front', ico: '👨‍👩‍👧' },
 }
+// The skier in the pictures, as he could look a few levels in.
+const STAR: Worn = {
+  head: 'helmet', eyes: 'mirror', face: 'gaiter', hair: 'short', jacket: 'retro', print: 'plain', pants: 'wide', skis: 'powder', friend: 'dog', aura: 'none',
+  extras: [], skin: '#dba380', number: 0, runs: 0, colors: { head: 'black', jacket: 'blue', accent: 'orange', pants: 'sand', skis: 'orange', gloves: 'grey' },
+}
+
 const SCENES: Place[] = ['montblanc', 'eyssina', 'tarentaise', 'are', 'ecrins']
 
 export default function Onboarding({ again = false }: { again?: boolean }) {
@@ -45,9 +53,18 @@ export default function Onboarding({ again = false }: { again?: boolean }) {
 
         {step === 0 && (
           <>
+            <div className="quiz-hero" aria-hidden="true">
+      <div className="onb-hero">
+        <svg viewBox={SKIER_BOX}><Skier worn={STAR} /></svg>
+        <span className="onb-tag" style={{ left: 0, top: '12%' }}>✈ Trip in 12 days</span>
+        <span className="onb-tag" style={{ right: 0, top: '28%' }}>✎ 23 days skied</span>
+        <span className="onb-tag" style={{ left: 0, top: '52%' }}>★ Level 4</span>
+        <span className="onb-tag" style={{ right: 0, top: '66%' }}>✓ Kit ready</span>
+      </div>
+            </div>
             <div className="hero-eyebrow">Welcome to Ski Base</div>
             <h1>Let’s make it yours</h1>
-            <p>Four quick questions, and the app shows what matters to you first. You can always open the rest later.</p>
+            <p>Trips, days, skills and gear in one place. Four quick questions, and the app shows what matters to you first. You can always open the rest later.</p>
             <button type="button" className="login-go" onClick={() => { set({ styles: [] }); setStep(1) }}>Start</button>
             <label className="small onb-import">
               Moving from another device? <u>Import a Ski Base backup</u>

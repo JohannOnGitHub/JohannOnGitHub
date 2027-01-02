@@ -8,8 +8,8 @@ import type { Profile } from '../lib/types'
 
 const PAGES: Record<string, { id: string; title: string }[]> = {
   trips: [{ id: 'trips', title: 'Trips' }],
-  log: [{ id: 'log', title: 'Ski days' }, { id: 'valley', title: 'Valley of Achievements' }],
-  kit: [{ id: 'gear', title: 'Gear' }, { id: 'clothing', title: 'Clothing' }, { id: 'shop', title: 'Shopping list' }, { id: 'care', title: 'Care guides' }],
+  log: [{ id: 'log', title: 'Ski days' }, { id: 'valley', title: 'Masteries' }],
+  kit: [{ id: 'gear', title: 'Gear' }, { id: 'clothing', title: 'Clothing' }, { id: 'care', title: 'Care guides' }, { id: 'shop', title: 'Shopping list' }],
   resorts: [{ id: 'resorts', title: 'Resorts and snow' }],
 }
 

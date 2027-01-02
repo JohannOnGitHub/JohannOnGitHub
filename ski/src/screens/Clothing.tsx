@@ -13,7 +13,7 @@ export const LAYERS: Record<ClothingItem['layer'], string> = {
 
 export function readiness(items: ClothingItem[], c: CondId) {
   const forC = items.filter((i) => i.conditions.includes(c))
-  return { have: forC.filter((i) => i.status === 'have' || i.status === 'na').length, total: forC.length, missing: forC.filter((i) => i.status === 'missing').length }
+  return { have: forC.filter((i) => i.status === 'have' || i.status === 'na').length, total: forC.length, missing: forC.filter((i) => i.status === 'missing').length, ordered: forC.filter((i) => i.status === 'ordered').length }
 }
 
 export default function Clothing() {
@@ -40,7 +40,7 @@ export default function Clothing() {
             <button key={c} type="button" className="kit-card" onClick={() => setCond(c)} aria-pressed={cond === c} title={CONDITIONS[c].hint}>
               <span className="between" style={{ width: '100%' }}><b>{CONDITIONS[c].name}</b><span className="num">{r.have}/{r.total}</span></span>
               <span className="meter" style={{ width: '100%' }} aria-hidden="true"><i style={{ width: `${r.total ? (r.have / r.total) * 100 : 0}%`, background: 'var(--good)' }} /></span>
-              <span className="small muted">{r.missing ? `${r.missing} missing` : 'All set'}</span>
+              <span className="small muted">{r.missing ? `${r.missing} missing` : r.ordered ? `${r.ordered} ordered` : 'All set'}</span>
             </button>
           )
         })}

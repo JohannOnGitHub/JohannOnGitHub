@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
 import { resortById } from '../data/resorts'
 import { live, newId, upsert, useStore } from '../lib/store'
 import { deleteWithUndo, Swipe } from '../components/Swipe'
-import { addPhoto, usePhotoSrc, type Photo } from '../lib/photos'
+import { addPhoto, isGooglePhotos, useLinkedPhotos, usePhotoSrc, type Photo } from '../lib/photos'
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
 import { countryName, flagOf, visited } from '../lib/visited'
 import { PlacePicker } from './AddResort'
@@ -27,7 +28,7 @@ export default function Log() {
   const seasons = useMemo(() => [...new Set([currentSeason(), ...days.map((d) => seasonOf(d.date))])].sort().reverse(), [days])
   const [season, setSeason] = useState(currentSeason())
   const [type, setType] = useState<SkiType | 'all'>('all')
-  const [edit, setEdit] = useState<SkiDay | null>(null)
+  const [edit, setEdit] = useState<string | null>(null) // id of the day being edited, in its own place in the list
 
   const inSeason = days.filter((d) => season === 'all' || seasonOf(d.date) === season)
   const shown = inSeason.filter((d) => type === 'all' || d.types.includes(type))
@@ -62,8 +63,8 @@ export default function Log() {
 
       <Visited days={days} />
 
-      <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
-        <DayForm key={edit?.id ?? 'new'} initial={edit} onDone={() => setEdit(null)} />
+      <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
+        <DayForm initial={null} onDone={() => {}} />
         <section className="stack">
           <div className="between">
             <h2>Days</h2>
@@ -72,7 +73,7 @@ export default function Log() {
               {(Object.keys(SKI_TYPE) as SkiType[]).map((t) => <button type="button" key={t} className="chip" aria-pressed={type === t} onClick={() => setType(t)}>{SKI_TYPE[t]}</button>)}
             </div>
           </div>
-          {shown.length ? shown.map((d) => <DayCard key={d.id} d={d} onEdit={() => { setEdit(d); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />) : (
+          {shown.length ? shown.map((d) => <DayItem key={d.id} d={d} editing={edit === d.id} onEdit={() => setEdit(d.id)} onDone={() => setEdit(null)} />) : (
             <div className="empty">
               <h3>{inSeason.length ? 'No days of this type' : 'No days logged this season'}</h3>
               <p>{inSeason.length ? 'Pick another filter.' : 'Use the form to log your first day out.'}</p>
@@ -83,6 +84,58 @@ export default function Log() {
     </>
   )
 }
+
+/** A day in the list. Editing opens the form right where the day is, and closes back to it. */
+function DayItem({ d, editing, onEdit, onDone }: { d: SkiDay; editing: boolean; onEdit: () => void; onDone: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const was = useRef(editing)
+  useEffect(() => {
+    if (was.current === editing) return
+    was.current = editing
+    box.current?.scrollIntoView({ block: editing ? 'start' : 'nearest' })
+  }, [editing])
+  return <div ref={box} className="day-item">{editing ? <DayForm initial={d} onDone={onDone} /> : <DayCard d={d} onEdit={onEdit} />}</div>
+}
+
+/** A text box that grows with what you write. */
+function GrowingText(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const el = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const t = el.current
+    if (!t) return
+    t.style.height = 'auto'
+    t.style.height = `${t.scrollHeight + 2}px`
+  }, [props.value])
+  return <textarea ref={el} {...props} className="grow" />
+}
+
+const linkName = (u: string) => {
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, '')
+    return h === 'photos.app.goo.gl' || h === 'photos.google.com' ? 'Google Photos' : h
+  } catch { return 'Link' }
+}
+/** The pictures behind a Google Photos link. Falls back to a tile that opens the link. */
+function LinkedPhotos({ url, max, onOpen }: { url: string; max: number; onOpen?: (src: string) => void }) {
+  const found = useLinkedPhotos(url)
+  const [broken, setBroken] = useState(false)
+  if (!found) return <span className="thumb" aria-label="Loading photo">…</span>
+  if (!found.length || broken) return <LinkTile url={url} />
+  const img = (a: string) => <img src={`${a}=w400-h400-c`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  return (
+    <>
+      {found.slice(0, max).map((a) => onOpen
+        ? <button key={a} type="button" className="thumb" aria-label="Open photo" onClick={() => onOpen(a)}>{img(a)}</button>
+        : <span key={a} className="thumb">{img(a)}</span>)}
+      {onOpen && found.length > max && <a className="thumb is-link" href={url} target="_blank" rel="noopener noreferrer" aria-label="Open the whole album in Google Photos"><span className="thumb-link">+{found.length - max}<small>Open album</small></span></a>}
+    </>
+  )
+}
+const LinkTile = ({ url }: { url: string }) => (
+  <a className="thumb is-link" href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${linkName(url)}`}>
+    <span className="thumb-link">↗<small>{linkName(url)}</small></span>
+  </a>
+)
 
 function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
   const [confirm, setConfirm] = useState(false)
@@ -102,7 +155,7 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
         </div>
         {d.fromTrip && !d.rating && !d.highlight && !d.notes && <p className="small muted">Logged from your trip. Tap Edit to add snow, a rating and photos.</p>}
         {d.highlight && <p style={{ fontWeight: 500 }}>{d.highlight}</p>}
-        {d.notes && <p className="small">{d.notes}</p>}
+        {d.notes && <p className="small day-notes">{d.notes}</p>}
         <p className="small muted num">{meta.join('  ·  ')}</p>
         {(d.photos?.length ?? 0) > 0 && <PhotoStrip photos={d.photos!} />}
       </div>
@@ -127,21 +180,30 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
 
 function PhotoStrip({ photos }: { photos: Photo[] }) {
   const [open, setOpen] = useState<Photo | null>(null)
+  const [linked, setLinked] = useState<{ src: string; url: string } | null>(null)
   return (
     <>
       <div className="photos">
-        {photos.map((p) => (
+        {photos.map((p) => p.kind === 'link' ? <LinkedPhotos key={p.id} url={p.url} max={5} onOpen={(src) => setLinked({ src, url: p.url })} /> : (
           <button key={p.id} type="button" className="thumb" onClick={() => setOpen(p)} aria-label="Open photo">
             <Img url={p.url} lazy />
           </button>
         ))}
       </div>
-      {open && (
+      {/* On the page itself: inside a day card the full-screen view would be cut off. */}
+      {linked && createPortal(
+        <div className="lightbox" role="dialog" aria-label="Photo" onClick={() => setLinked(null)}>
+          <img src={`${linked.src}=w1600`} alt="" referrerPolicy="no-referrer" />
+          <div className="row">
+            <a className="btn" href={linked.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Google Photos ↗</a>
+            <button type="button" className="quiet" onClick={() => setLinked(null)}>Close</button>
+          </div>
+        </div>, document.body)}
+      {open && createPortal(
         <div className="lightbox" role="dialog" aria-label="Photo" onClick={() => setOpen(null)}>
           <Img url={open.url} />
           <button type="button" className="quiet" onClick={() => setOpen(null)}>Close</button>
-        </div>
-      )}
+        </div>, document.body)}
     </>
   )
 }
@@ -150,6 +212,15 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
   useStore((s) => s.resorts)
   const [f, setF] = useState(() => (initial ? { ...initial } : blank()))
   const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState('')
+  const uid = useId() // the new-day form and an edit form can be open at the same time
+  const addLink = () => {
+    const u = link.trim()
+    if (!/^https:\/\/\S+\.\S+$/.test(u)) { toast('Paste a full link starting with https://'); return }
+    setF((cur) => ({ ...cur, photos: [...(cur.photos ?? []), { id: `l-${Date.now().toString(36)}`, url: u, kind: 'link' }] }))
+    setLink('')
+    if (!isGooglePhotos(u)) toast('Link added. Only Google Photos links show the picture.')
+  }
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
   const num = (v: string) => (v.trim() === '' || !isFinite(Number(v)) ? null : Number(v))
   const toggle = (t: SkiType) => set({ types: f.types.includes(t) ? f.types.filter((x) => x !== t) : [...f.types, t] })
@@ -162,6 +233,7 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
           toast('Add a date and pick where you skied')
           return
         }
+        if (link.trim()) { toast('Tap Add link first, or clear the link'); return }
         const resort = resortById(f.resortId)
         upsert('days', { ...f, place: resort ? resort.name : f.place.trim(), id: initial?.id ?? newId('d'), updatedAt: 0 } as SkiDay)
         toast(initial ? 'Changes saved' : 'Day saved')
@@ -171,37 +243,37 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
     >
       <h2>{initial ? 'Edit day' : 'Log a day'}</h2>
       <div className="fields">
-        <div className="field"><label className="label" htmlFor="f-date">Date</label><input id="f-date" type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} required /></div>
-        <div className="field"><label className="label" htmlFor="f-where">Where</label>
-          <PlacePicker id="f-where" value={f.resortId} onPick={(id) => set({ resortId: id })} />
+        <div className="field"><label className="label" htmlFor={`${uid}f-date`}>Date</label><input id={`${uid}f-date`} type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} required /></div>
+        <div className="field"><label className="label" htmlFor={`${uid}f-where`}>Where</label>
+          <PlacePicker id={`${uid}f-where`} value={f.resortId} onPick={(id) => set({ resortId: id })} />
         </div>
       </div>
       <div className="field"><span className="label">Type of skiing</span><Chips label="Type of skiing" options={SKI_TYPE} value={f.types} onToggle={toggle} /></div>
       <div className="fields">
-        <div className="field"><label className="label" htmlFor="f-snow">Snow</label>
-          <select id="f-snow" value={f.snow} onChange={(e) => set({ snow: e.target.value as SnowType })}>{(Object.keys(SNOW) as SnowType[]).map((s) => <option key={s} value={s}>{SNOW[s]}</option>)}</select>
+        <div className="field"><label className="label" htmlFor={`${uid}f-snow`}>Snow</label>
+          <select id={`${uid}f-snow`} value={f.snow} onChange={(e) => set({ snow: e.target.value as SnowType })}>{(Object.keys(SNOW) as SnowType[]).map((s) => <option key={s} value={s}>{SNOW[s]}</option>)}</select>
         </div>
-        <div className="field"><label className="label" htmlFor="f-vis">Weather</label>
-          <select id="f-vis" value={f.visibility} onChange={(e) => set({ visibility: e.target.value as Visibility })}>{(Object.keys(VIS) as Visibility[]).map((s) => <option key={s} value={s}>{VIS[s]}</option>)}</select>
+        <div className="field"><label className="label" htmlFor={`${uid}f-vis`}>Weather</label>
+          <select id={`${uid}f-vis`} value={f.visibility} onChange={(e) => set({ visibility: e.target.value as Visibility })}>{(Object.keys(VIS) as Visibility[]).map((s) => <option key={s} value={s}>{VIS[s]}</option>)}</select>
         </div>
-        <div className="field"><label className="label" htmlFor="f-new">New snow (cm)</label><input id="f-new" type="number" inputMode="numeric" min={0} value={f.newSnow ?? ''} onChange={(e) => set({ newSnow: num(e.target.value) })} /></div>
-        <div className="field"><label className="label" htmlFor="f-temp">Temp (°C)</label><input id="f-temp" type="number" inputMode="numeric" value={f.temp ?? ''} onChange={(e) => set({ temp: num(e.target.value) })} /></div>
-        <div className="field"><label className="label" htmlFor="f-speed">Top speed (km/h)</label><input id="f-speed" type="number" inputMode="decimal" min={0} max={250} value={f.maxSpeed ?? ''} onChange={(e) => set({ maxSpeed: num(e.target.value) })} placeholder="from Slopes" /></div>
+        <div className="field"><label className="label" htmlFor={`${uid}f-new`}>New snow (cm)</label><input id={`${uid}f-new`} type="number" inputMode="numeric" min={0} value={f.newSnow ?? ''} onChange={(e) => set({ newSnow: num(e.target.value) })} /></div>
+        <div className="field"><label className="label" htmlFor={`${uid}f-temp`}>Temp (°C)</label><input id={`${uid}f-temp`} type="number" inputMode="numeric" value={f.temp ?? ''} onChange={(e) => set({ temp: num(e.target.value) })} /></div>
+        <div className="field"><label className="label" htmlFor={`${uid}f-speed`}>Top speed (km/h)</label><input id={`${uid}f-speed`} type="number" inputMode="decimal" min={0} max={250} value={f.maxSpeed ?? ''} onChange={(e) => set({ maxSpeed: num(e.target.value) })} placeholder="from Slopes" /></div>
       </div>
-      <div className="field"><label className="label" htmlFor="f-hl">Best hit or line</label><input id="f-hl" value={f.highlight} maxLength={140} onChange={(e) => set({ highlight: e.target.value })} placeholder="Cliff off the ridge, ~4 m, stomped" /></div>
-      <div className="field"><label className="label" htmlFor="f-notes">Notes</label><textarea id="f-notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Boots, wax, crowds, what to try next time" /></div>
+      <div className="field"><label className="label" htmlFor={`${uid}f-hl`}>Best hit or line</label><GrowingText id={`${uid}f-hl`} rows={2} value={f.highlight} maxLength={300} onChange={(e) => set({ highlight: e.target.value })} placeholder="Cliff off the ridge, ~4 m, stomped" /></div>
+      <div className="field"><label className="label" htmlFor={`${uid}f-notes`}>Notes</label><GrowingText id={`${uid}f-notes`} rows={7} value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Boots, wax, crowds, what to try next time" /></div>
       <div className="field">
         <span className="label">Photos</span>
         <div className="photos">
           {(f.photos ?? []).map((p) => (
-            <span key={p.id} className="thumb">
-              <Img url={p.url} />
+            <span key={p.id} className="thumb-wrap">
+              {p.kind === 'link' ? <LinkedPhotos url={p.url} max={1} /> : <span className="thumb"><Img url={p.url} /></span>}
               <button type="button" className="thumb-x" aria-label="Remove photo" onClick={() => set({ photos: (f.photos ?? []).filter((x) => x.id !== p.id) })}>×</button>
             </span>
           ))}
           <label className="thumb add" aria-label="Add photos">
             {busy ? '…' : '+'}
-            <input id="f-photos" type="file" accept="image/*" multiple hidden disabled={busy} onChange={async (e) => {
+            <input id={`${uid}f-photos`} type="file" accept="image/*" multiple hidden disabled={busy} onChange={async (e) => {
               const files = [...(e.target.files ?? [])]
               e.target.value = ''
               if (!files.length) return
@@ -215,6 +287,11 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
             }} />
           </label>
         </div>
+        <div className="row">
+          <input aria-label="Google Photos link" type="url" inputMode="url" placeholder="Or paste a Google Photos link" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink() } }} style={{ flex: '1 1 180px', width: 'auto' }} />
+          <button type="button" className="quiet" onClick={addLink}>Add link</button>
+        </div>
+        <p className="note">In Google Photos, tap Share, then create or copy a link. The photos show in your log and use no space here. They disappear if you stop sharing the link, and anyone with the link can see them.</p>
       </div>
       <div className="field"><span className="label">Rating</span>
         <div className="rating" role="group" aria-label="Rating">

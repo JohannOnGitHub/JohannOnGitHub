@@ -5,7 +5,7 @@ import type { Interest, Profile, SkiType } from './types'
 export const INTERESTS: Record<Interest, { title: string; text: string; ico: string }> = {
   trips: { title: 'Plan trips', text: 'Resorts, dates, the way there, forecast and packing list', ico: '✈' },
   log: { title: 'Log my ski days', text: 'Where, snow, highlights, photos; count your season', ico: '✎' },
-  valley: { title: 'Chase achievements', text: 'The Valley of Achievements: 40 milestones to tick off', ico: '🏔' },
+  valley: { title: 'Level up my skills', text: 'Masteries: climb skill lines, unlock titles and gear for your skier', ico: '🏔' },
   gear: { title: 'Sort out gear and clothing', text: 'What you own, what’s missing, a shopping list with test picks', ico: '⛷' },
   care: { title: 'Look after my gear', text: 'Waxing, edges, boots and more, with a care log', ico: '🛠' },
   resorts: { title: 'Find resorts and snow', text: 'A hundred resorts, snow depth, distance from home', ico: '▲' },
@@ -14,7 +14,7 @@ export const INTERESTS: Record<Interest, { title: string; text: string; ico: str
 /** Main tabs (besides Home) and the interests that switch each one on. */
 export const MAIN_TABS = [
   { id: 'trips', label: 'Trips', ico: '✈', needs: ['trips'] as Interest[], text: 'Plan trips: dates, travel, forecast, packing' },
-  { id: 'log', label: 'Log', ico: '✎', needs: ['log', 'valley'] as Interest[], text: 'Your ski days and the Valley of Achievements' },
+  { id: 'log', label: 'Log', ico: '✎', needs: ['log', 'valley'] as Interest[], text: 'Your ski days and your Masteries' },
   { id: 'kit', label: 'Kit', ico: '⛷', needs: ['gear', 'care'] as Interest[], text: 'Gear, clothing, shopping list and care guides' },
   { id: 'resorts', label: 'Resorts', ico: '▲', needs: ['resorts'] as Interest[], text: 'Resorts, snow depth and distance from home' },
 ]

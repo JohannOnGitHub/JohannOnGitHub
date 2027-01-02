@@ -1,10 +1,15 @@
 // Care log: what was done to each piece of gear, and what's due next, counted in ski days
 // logged since (waxing every ~4 ski days, edges every ~8, a shop check every season).
-import type { CareEntry, CareKind, GearItem, SkiDay } from './types'
+import type { CareEntry, CareKind, GearItem, GearList, SkiDay } from './types'
 
 export const CARE_KIND: Record<CareKind, string> = {
   wax: 'Waxed', edges: 'Edges sharpened', base: 'Base repaired', tune: 'Shop tune', bindings: 'Bindings checked', dry: 'Dried and stored', other: 'Other',
 }
+const TOOL = /\b(wax|waxing|edge|tuner|tuning|scraper|sickel|iron|brush|stone|file|p-?tex|trestles?|vise|rubber bands?|glue renewer|repair gun|trimming blade|boot dryer|down wash|technical wash|proofer)\b/i
+/** The list an item belongs to. Care tools saved under "For every kind" (before Care had its own
+ * list) are recognised by name, so nobody's data has to change. */
+export const listOf = (g: Pick<GearItem, 'discipline' | 'slot'>): GearList => (g.discipline === 'shared' && TOOL.test(g.slot) ? 'care' : g.discipline)
+
 /** Ski days after which each kind of care is due again. */
 const EVERY: Partial<Record<CareKind, number>> = { wax: 4, edges: 8 }
 

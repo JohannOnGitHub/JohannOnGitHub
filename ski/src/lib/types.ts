@@ -6,13 +6,15 @@ export type SnowType = 'powder' | 'packed' | 'crud' | 'ice' | 'corn' | 'slush' |
 export type Visibility = 'bluebird' | 'mixed' | 'flat' | 'storm'
 
 /** have: owned and fine. missing: needed, not owned. upgrade: owned but should be replaced. na: not needed. unknown: not checked yet. */
-export type Status = 'have' | 'missing' | 'upgrade' | 'na' | 'unknown'
+export type Status = 'have' | 'missing' | 'ordered' | 'upgrade' | 'na' | 'unknown'
 
 /** Every stored record carries an id, a change time and an optional tombstone, so two devices can merge. */
 export type Rec = { id: string; updatedAt: number; deleted?: boolean }
 
+/** Which list an item is on; 'care' is the tools and wax shown on the Care page. */
+export type GearList = Discipline | 'shared' | 'care'
 export type GearItem = Rec & {
-  discipline: Discipline | 'shared'
+  discipline: GearList
   slot: string // what it is: "Skis", "Avalanche transceiver"
   model: string // what you own or want: "Atomic Bent 110"
   status: Status
@@ -48,7 +50,7 @@ export type SkiDay = Rec & {
   rating: number | null // 1–5
   highlight: string
   notes: string
-  photos?: { id: string; url: string }[]
+  photos?: { id: string; url: string; kind?: 'link' }[] // 'link': opens elsewhere (Google Photos…), takes no storage
   fromTrip?: string // logged automatically from this trip
 }
 
@@ -136,12 +138,28 @@ export type State = {
   trips: Trip[]
 }
 
-/** Valley of Achievements: what you've done, your own achievements, edits and hidden ones. */
-export type Trail = 'piste' | 'freeride' | 'freestyle' | 'touring'
-export type ValleyDone = { date: string; place: string; note: string; media?: { id: string; url: string; kind: 'photo' | 'video' | 'link' }[] }
+/** Masteries (stored as "valley"): what you've done, your own achievements, edits and hidden ones. */
+export type Trail = 'piste' | 'freeride' | 'freestyle' | 'touring' | 'care'
+/** How hard an achievement is: 1 easy, 2 moderate, 3 hard, 4 expert, 5 extreme. */
+export type Level = 1 | 2 | 3 | 4 | 5
+export type ValleyDone = {
+  date: string; place: string; note: string
+  media?: { id: string; url: string; kind: 'photo' | 'video' | 'link' }[]
+  value?: number // measured achievements: your best (km/h, metres, minutes…)
+  past?: { date: string; value: number }[] // earlier results
+}
+export type Spot = 'flat' | 'small' | 'medium' | 'large' | 'xl' | 'nsmall' | 'nmedium' | 'nlarge'
+/** A trick you landed: the move, its variations and where. */
+export type Trick = { move: string; grab?: string; switch?: boolean; off?: boolean; spot?: Spot }
+/** Parts of your skier you can change (items in data/wardrobe.ts). */
+export type Slot = 'head' | 'eyes' | 'face' | 'hair' | 'jacket' | 'print' | 'pants' | 'skis' | 'extras' | 'friend' | 'aura'
+export type Look = Partial<Record<Exclude<Slot, 'extras'>, string>> & { extras?: string[]; skin?: string; colors?: Record<string, string> }
 export type Valley = {
   done: Record<string, ValleyDone>
-  custom: { id: string; trail: Trail; title: string; how: string }[]
+  custom: { id: string; trail: Trail; title: string; how: string; level?: Level }[]
   edits: Record<string, { title: string; how: string }>
   hidden: string[]
+  tricks?: (Trick & ValleyDone & { id: string })[]
+  title?: string // the title you wear
+  look?: Look // what your skier wears
 }

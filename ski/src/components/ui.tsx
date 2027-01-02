@@ -4,7 +4,7 @@ import { DANGER_NAME } from '../lib/conditions'
 import type { SkiType, SnowType, Status, Visibility } from '../lib/types'
 
 export const STATUS: Record<Status, string> = {
-  have: 'Have', missing: 'Missing', upgrade: 'Replace', na: 'Not needed', unknown: 'Not checked',
+  have: 'Have', missing: 'Missing', ordered: 'Ordered', upgrade: 'Replace', na: 'Not needed', unknown: 'Not checked',
 }
 export const SKI_TYPE: Record<SkiType, string> = { piste: 'Piste', freeride: 'Freeride', park: 'Park', touring: 'Touring' }
 export const TYPE_COLOR: Record<SkiType, string> = { piste: 'var(--piste)', freeride: 'var(--free)', park: 'var(--park)', touring: 'var(--tour)' }
