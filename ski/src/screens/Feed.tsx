@@ -20,7 +20,7 @@ export default function Feed({ route }: { route: string }) {
   const [me, setMe] = useState<Person | null | undefined>(undefined)
   useEffect(() => { void myPerson().then(setMe, () => setMe(null)) }, [])
 
-  if (!CLOUD) return <div className="empty"><h3>The feed needs an account</h3><p>Open Ski Base on the website and sign in to see and share with other skiers.</p></div>
+  if (!CLOUD) return <NoCloud />
   if (me === undefined) return <p className="muted center">Loading…</p>
   if (userPage) return <PersonPage id={userPage} me={me} onMe={setMe} />
   return (
@@ -35,6 +35,21 @@ export default function Feed({ route }: { route: string }) {
       {me ? <Composer me={me} /> : <Join onJoined={setMe} />}
       <Posts me={me} />
     </>
+  )
+}
+
+const NoCloud = () => <div className="empty"><h3>The feed needs an account</h3><p>Open Ski Base on the website and sign in to see and share with other skiers.</p></div>
+
+/** The feed on Home, under the shortcuts. */
+export function FeedSection() {
+  const [me, setMe] = useState<Person | null | undefined>(undefined)
+  useEffect(() => { void myPerson().then(setMe, () => setMe(null)) }, [])
+  if (!CLOUD) return null
+  return (
+    <section className="stack home-feed" aria-label="Feed">
+      <div className="between"><h2>Feed</h2><a className="small" href="#feed">Open the feed ›</a></div>
+      {me === undefined ? <p className="muted center">Loading…</p> : <>{me ? <Composer me={me} /> : <Join onJoined={setMe} />}<Posts me={me} /></>}
+    </section>
   )
 }
 
