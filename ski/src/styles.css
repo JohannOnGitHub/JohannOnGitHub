@@ -416,7 +416,7 @@ main > .head button.ghost, main > .head .btn.ghost { background: rgba(255, 255, 
 .quick span { font-size: 0.82rem; line-height: 1.25; color: var(--muted); align-self: start; }
 .quick a:active { transform: scale(0.97); }
 @media (max-width: 900px) { .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .quick a { grid-template-columns: minmax(0, 1fr); gap: 4px; } .quick svg { grid-row: auto; margin-bottom: 4px; } .quick b, .quick span { align-self: auto; } }
+@media (max-width: 480px) { .quick a { grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; } .quick svg { grid-row: auto; margin-bottom: 4px; } .quick b, .quick span { align-self: auto; } }
 
 .next-trip {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; text-align: left; width: 100%;
