@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { ARTIFACT } from './artifactDb'
 import { supabase } from './cloud'
 
-export type Photo = { id: string; url: string }
+export type Photo = { id: string; url: string; kind?: 'link' }
 type Assets = { upload(b: Blob): Promise<{ id: string; url: string }> }
 
 let assetsP: Promise<Assets | null> | null = null

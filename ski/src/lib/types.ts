@@ -50,7 +50,7 @@ export type SkiDay = Rec & {
   rating: number | null // 1–5
   highlight: string
   notes: string
-  photos?: { id: string; url: string }[]
+  photos?: { id: string; url: string; kind?: 'link' }[] // 'link': opens elsewhere (Google Photos…), takes no storage
   fromTrip?: string // logged automatically from this trip
 }
 
