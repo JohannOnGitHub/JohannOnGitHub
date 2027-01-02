@@ -32,7 +32,7 @@ export async function myPerson(): Promise<Person | null> {
 
 export async function savePerson(p: Omit<Person, 'user_id'>): Promise<Person> {
   const me = await uid()
-  if (!supabase || !me) throw new Error('Sign in to join the feed')
+  if (!supabase || !me) throw new Error('Sign in to join the community')
   const { data, error } = await supabase.from('ski_people').upsert({ ...p, name: p.name.trim().slice(0, 40), user_id: me, updated_at: new Date().toISOString() }).select().single()
   if (error) throw new Error('Could not save. Check your connection and try again.')
   return data as Person
@@ -43,7 +43,7 @@ export async function leaveFeed() {
   const me = await uid()
   if (!supabase || !me) return
   const { error } = await supabase.from('ski_people').delete().eq('user_id', me)
-  if (error) throw new Error('Could not leave the feed. Try again.')
+  if (error) throw new Error('Could not leave the community. Try again.')
   mine = new Map()
   notify()
 }
@@ -74,7 +74,7 @@ export async function share(s: Share): Promise<Post> {
   const media = (s.media ?? []).filter((m) => m.url.startsWith('sb') || m.url.startsWith('https://'))
   const row = { user_id: me, kind: s.kind, ref: s.ref, title: s.title.slice(0, 120), body: (s.body ?? '').slice(0, 2000), place: (s.place ?? '').slice(0, 120), date: s.date || null, tags: s.tags ?? [], media, files: filesOf(media), updated_at: new Date().toISOString() }
   const { data, error } = await supabase.from('ski_posts').upsert(row, { onConflict: 'user_id,kind,ref' }).select(POST).single()
-  if (error) throw new Error(/foreign key/i.test(error.message) ? 'Join the feed first (Feed tab).' : 'Could not share. Check your connection and try again.')
+  if (error) throw new Error(/foreign key/i.test(error.message) ? 'Join the community first (Feed tab).' : 'Could not share. Check your connection and try again.')
   mine.set(key(s.kind, s.ref), (data as Post).id)
   notify()
   return data as Post
@@ -99,7 +99,7 @@ export async function addComment(postId: string, body: string): Promise<Comment>
   const me = await uid()
   if (!supabase || !me) throw new Error('Sign in to comment')
   const { data, error } = await supabase.from('ski_comments').insert({ post_id: postId, user_id: me, body: body.trim().slice(0, 1000) }).select('*, person:ski_people(name)').single()
-  if (error) throw new Error(/foreign key/i.test(error.message) ? 'Join the feed to comment.' : 'Could not post the comment. Try again.')
+  if (error) throw new Error(/foreign key/i.test(error.message) ? 'Join the community to comment.' : 'Could not post the comment. Try again.')
   return data as Comment
 }
 

@@ -66,17 +66,17 @@ function Join({ onJoined, initial, onCancel }: { onJoined: (p: Person) => void; 
     setBusy(true)
     try {
       onJoined(await savePerson({ name, bio: bio.trim().slice(0, 200), level: p?.level ?? null, styles: p?.styles ?? [], country: p?.homeCountry ?? null, rank: null }))
-      toast(initial ? 'Profile saved' : 'Welcome to the feed')
+      toast(initial ? 'Profile saved' : 'Welcome to the community')
     } catch (e) { toast((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <section className="panel stack">
-      <h2>{initial ? 'Your feed profile' : 'Join the feed'}</h2>
+      <h2>{initial ? 'Your community profile' : 'Join the community'}</h2>
       {!initial && <p className="small">Everyone signed in to Ski Base will see your name, level, kinds of skiing and country, and whatever you share. Your log, trips and gear stay private: you choose each day or skill to share.</p>}
       <div className="field"><label className="label" htmlFor="j-name">Name shown to others</label><input id="j-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" /></div>
       <div className="field"><label className="label" htmlFor="j-bio">About you (optional)</label><input id="j-bio" maxLength={200} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Home mountain, favourite snow…" /></div>
       <div className="row">
-        <button type="button" onClick={go} disabled={busy}>{busy ? 'Saving…' : initial ? 'Save' : 'Join the feed'}</button>
+        <button type="button" onClick={go} disabled={busy}>{busy ? 'Saving…' : initial ? 'Save' : 'Join the community'}</button>
         {onCancel && <button type="button" className="quiet" onClick={onCancel}>Cancel</button>}
       </div>
     </section>
@@ -210,7 +210,7 @@ function Thread({ post, me, onCount }: { post: Post; me: Person | null; onCount:
           <input aria-label="Write a comment" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a comment…" />
           <button type="submit" disabled={busy || !text.trim()}>Send</button>
         </form>
-      ) : <p className="small muted">Join the feed (top of the Feed tab) to comment.</p>}
+      ) : <p className="small muted">Join the community (top of the feed) to comment.</p>}
     </div>
   )
 }
@@ -223,8 +223,8 @@ function PersonPage({ id, me, onMe }: { id: string; me: Person | null; onMe: (p:
   useEffect(() => { void loadPerson(id).then(setP, () => setP(null)) }, [id])
   const isMe = me?.user_id === id
   const leave = async () => {
-    if (!confirm('Leave the feed? Your feed profile, everything you shared and your comments are removed from it. Your own log, trips and skills stay as they are.')) return
-    try { await leaveFeed(); onMe(null); toast('You left the feed'); location.hash = 'feed' } catch (e) { toast((e as Error).message) }
+    if (!confirm('Leave the community? Your community profile, everything you shared and your comments are removed. Your own log, trips and skills stay as they are.')) return
+    try { await leaveFeed(); onMe(null); toast('You left the community'); location.hash = 'feed' } catch (e) { toast((e as Error).message) }
   }
   if (p === undefined) return <p className="muted center">Loading…</p>
   if (!p) return <div className="empty"><h3>This skier isn't on the feed</h3><div><a className="btn" href="#feed">Back to the feed</a></div></div>
@@ -240,7 +240,7 @@ function PersonPage({ id, me, onMe }: { id: string; me: Person | null; onMe: (p:
       </div>
       {isMe && (edit
         ? <Join initial={p} onJoined={(x) => { setP(x); onMe(x); setEdit(false) }} onCancel={() => setEdit(false)} />
-        : <div className="row"><button type="button" className="quiet" onClick={() => setEdit(true)}>Edit profile</button><button type="button" className="link" onClick={leave}>Leave the feed</button></div>)}
+        : <div className="row"><button type="button" className="quiet" onClick={() => setEdit(true)}>Edit profile</button><button type="button" className="link" onClick={leave}>Leave the community</button></div>)}
       <Posts me={me} user={id} />
     </>
   )

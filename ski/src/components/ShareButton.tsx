@@ -18,7 +18,7 @@ export function ShareButton({ make }: { make: () => Share }) {
     } catch (e) {
       const m = (e as Error).message
       toast(m)
-      if (/join the feed/i.test(m)) location.hash = 'feed'
+      if (/join the community/i.test(m)) location.hash = 'feed'
     } finally { setBusy(false) }
   }
   const remove = async () => {
