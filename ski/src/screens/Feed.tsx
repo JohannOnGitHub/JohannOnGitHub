@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MediaStrip, type Media } from '../components/Media'
 import { Cropper } from '../components/Cropper'
+import { formatOf, PostMedia } from '../components/PostMedia'
 import { SKI_TYPE, toast } from '../components/ui'
 import { FLAG } from '../data/resorts'
 import { CLOUD } from '../lib/cloud'
@@ -21,7 +22,7 @@ function Avatar({ p, size = '' }: { p?: Pick<Person, 'name' | 'photo'> | null; s
   return <span className={`avatar ${size}`} aria-hidden="true">{src ? <img src={src} alt="" /> : p?.name?.[0]?.toUpperCase()}</span>
 }
 
-const KIND: Record<Post['kind'], string> = { day: 'Ski day', skill: 'Skill', note: 'Post' }
+const KIND: Record<Post['kind'], string> = { day: 'Ski day', days: 'Ski days', skill: 'Skill', note: 'Post' }
 
 export default function Feed({ route }: { route: string }) {
   const userPage = route.startsWith('feed-u-') ? route.slice(7) : null
@@ -137,15 +138,16 @@ function Composer({ me }: { me: Person }) {
     } catch (e) { toast((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <section className="panel stack">
+    <section className="panel stack composer">
       <label className="label" htmlFor="c-text">New post</label>
       <textarea id="c-text" rows={3} maxLength={2100} value={text} onChange={(e) => setText(e.target.value)} placeholder="First line is the title" autoFocus />
-      <MediaStrip media={media} onChange={setMedia} />
+      <MediaStrip media={media} onChange={setMedia} label="Photos and videos" />
+      <p className="small muted">{{ text: 'Add one photo for a picture, several for a carousel, or a video for a reel.', picture: 'Picture', carousel: `Carousel · ${media.filter((m) => m.kind !== 'link').length} to swipe through`, reel: 'Reel' }[formatOf(media)]}</p>
       <div className="row">
         <button type="button" onClick={post} disabled={busy || (!text.trim() && !media.length)}>{busy ? 'Sharing…' : 'Share'}</button>
         <button type="button" className="quiet" onClick={() => setOpen(false)}>Cancel</button>
       </div>
-      <p className="small muted">To share a ski day or a skill, use Share to feed on it in Log or Skills.</p>
+      <p className="small muted">To share logged days (one or several) or a skill, use Share to feed in Log or Skills.</p>
     </section>
   )
 }
@@ -203,7 +205,7 @@ function PostCard({ p, me, onGone }: { p: Post; me: Person | null; onGone: () =>
       {(p.place || p.date) && <p className="small muted">{[p.place, p.date && new Date(p.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}</p>}
       {p.body && <p className="post-body">{p.body}</p>}
       {p.tags.length > 0 && <div className="chips">{p.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
-      {p.media.length > 0 && <div className="post-media"><MediaStrip media={p.media} /></div>}
+      {p.media.length > 0 && <div className="post-media"><PostMedia media={p.media} /></div>}
       <div className="row post-actions">
         <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{n ? `${n} ${n === 1 ? 'comment' : 'comments'}` : 'Comment'}</button>
         {mine && <button type="button" className="link" onClick={remove}>Remove from feed</button>}

@@ -49,7 +49,8 @@ export type SkiDay = Rec & {
   maxSpeed?: number | null // km/h, from a tracker app
   rating: number | null // 1–5
   highlight: string
-  notes: string
+  notes: string // private: never shared
+  shareText?: string // what friends see when the day is shared
   photos?: { id: string; url: string; kind?: 'link' }[] // 'link': opens elsewhere (Google Photos…), takes no storage
   fromTrip?: string // logged automatically from this trip
 }

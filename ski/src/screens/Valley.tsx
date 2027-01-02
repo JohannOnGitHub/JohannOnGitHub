@@ -393,7 +393,7 @@ function StepSheet({ n, v, setV, commit, onClose }: { n: Node; v: V; setV: SetV;
       {row?.progress && !done && <p className="center small">Your ski log says <b>{row.progress}</b>. Tap the button when you've done it.</p>}
       {own && !again && <Memory id={row!.id} v={v} setV={setV} />}
       {own && !again && <div className="center"><ShareButton make={() => ({
-        kind: 'skill', ref: row!.id, title: `${info.title}${row!.value != null && m ? `: ${fmtValue(row!.value, m.unit)}` : ''}`, body: own.note, place: own.place, date: own.date,
+        kind: 'skill', ref: row!.id, title: `${info.title}${row!.value != null && m ? `: ${fmtValue(row!.value, m.unit)}` : ''}`, body: '', place: own.place, date: own.date,
         tags: [TRAILS[n.line.trail].name, n.line.name, `+${info.pts} XP`], media: own.media ?? [],
       })} /></div>}
       {ask

@@ -8,7 +8,7 @@ import { removeStored } from './photos'
 export type Person = { user_id: string; name: string; level: string | null; styles: string[]; country: string | null; rank: string | null; bio: string; photo: string | null }
 export type FeedMedia = { id: string; url: string; kind: 'photo' | 'video' | 'link' }
 export type Post = {
-  id: string; user_id: string; kind: 'day' | 'skill' | 'note'; ref: string; title: string; body: string; place: string
+  id: string; user_id: string; kind: 'day' | 'days' | 'skill' | 'note'; ref: string; title: string; body: string; place: string
   date: string | null; tags: string[]; media: FeedMedia[]; created_at: string
   person?: Person; comments?: { count: number }[]
 }

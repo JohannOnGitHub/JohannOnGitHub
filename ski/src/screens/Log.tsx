@@ -1,5 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import { ShareButton } from '../components/ShareButton'
+import { ShareSheet } from '../components/ShareSheet'
+import { CLOUD } from '../lib/cloud'
+import type { Share } from '../lib/social'
 import { createPortal } from 'react-dom'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
 import { resortById } from '../data/resorts'
@@ -29,6 +32,10 @@ export default function Log() {
   const [season, setSeason] = useState(currentSeason())
   const [type, setType] = useState<SkiType | 'all'>('all')
   const [edit, setEdit] = useState<string | null>(null) // id of the day being edited, in its own place in the list
+  const [picking, setPicking] = useState(false) // choosing days to share together
+  const [sel, setSel] = useState<string[]>([])
+  const [sheet, setSheet] = useState(false)
+  const endPick = () => { setPicking(false); setSel([]); setSheet(false) }
 
   const inSeason = days.filter((d) => season === 'all' || seasonOf(d.date) === season)
   const shown = inSeason.filter((d) => type === 'all' || d.types.includes(type))
@@ -67,12 +74,19 @@ export default function Log() {
         <section className="stack">
           <div className="between">
             <h2>Days</h2>
+            {CLOUD && shown.length > 1 && !picking && <button type="button" className="link" onClick={() => setPicking(true)}>↗ Share several days</button>}
             <div className="chips" role="group" aria-label="Filter by type">
               <button type="button" className="chip" aria-pressed={type === 'all'} onClick={() => setType('all')}>All</button>
               {(Object.keys(SKI_TYPE) as SkiType[]).map((t) => <button type="button" key={t} className="chip" aria-pressed={type === t} onClick={() => setType(t)}>{SKI_TYPE[t]}</button>)}
             </div>
           </div>
-          {shown.length ? shown.map((d) => <DayItem key={d.id} d={d} editing={edit === d.id} onEdit={() => setEdit(d.id)} onDone={() => setEdit(null)} />) : (
+          {picking && <p className="small muted">Tick the days to put in one post.</p>}
+          {shown.length ? shown.map((d) => picking ? (
+            <label key={d.id} className={`day-pick${sel.includes(d.id) ? ' on' : ''}`}>
+              <input type="checkbox" checked={sel.includes(d.id)} onChange={() => setSel(sel.includes(d.id) ? sel.filter((x) => x !== d.id) : [...sel, d.id])} />
+              <span><b>{resortById(d.resortId)?.name ?? (d.place || 'Somewhere')}</b><span className="small muted"> · {fmtDate(d.date)}{d.photos?.length ? ` · ${d.photos.length} ${d.photos.length === 1 ? 'photo' : 'photos'}` : ''}</span>{d.highlight && <span className="small" style={{ display: 'block' }}>{d.highlight}</span>}</span>
+            </label>
+          ) : <DayItem key={d.id} d={d} editing={edit === d.id} onEdit={() => setEdit(d.id)} onDone={() => setEdit(null)} />) : (
             <div className="empty">
               <h3>{inSeason.length ? 'No days of this type' : 'No days logged this season'}</h3>
               <p>{inSeason.length ? 'Pick another filter.' : 'Use the form to log your first day out.'}</p>
@@ -80,8 +94,33 @@ export default function Log() {
           )}
         </section>
       </div>
+      {picking && (
+        <div className="pick-bar">
+          <span><b>{sel.length}</b> {sel.length === 1 ? 'day' : 'days'} picked</span>
+          <button type="button" className="quiet" onClick={endPick}>Cancel</button>
+          <button type="button" disabled={sel.length < 1} onClick={() => setSheet(true)}>Share</button>
+        </div>
+      )}
+      {sheet && <ShareSheet draft={combined(days.filter((d) => sel.includes(d.id)))} onClose={() => setSheet(false)} onShared={endPick} />}
     </>
   )
+}
+
+/** Several days as one post: their shared texts, photos and kinds of skiing (never private notes). */
+function combined(list: SkiDay[]): Share {
+  const ds = [...list].sort((a, b) => a.date.localeCompare(b.date))
+  const places = [...new Set(ds.map((d) => resortById(d.resortId)?.name ?? d.place).filter(Boolean))]
+  const ids = ds.map((d) => d.id).join('|')
+  let h = 0
+  for (const c of ids) h = (h * 31 + c.charCodeAt(0)) | 0
+  return {
+    kind: ds.length === 1 ? 'day' : 'days', ref: ds.length === 1 ? ds[0].id : `days-${(h >>> 0).toString(36)}-${ds.length}`,
+    title: `${ds.length} ${ds.length === 1 ? 'day' : 'days'}${places.length === 1 ? ` at ${places[0]}` : places.length ? ` in ${places.slice(0, 3).join(', ')}` : ''}`,
+    body: ds.map((d) => d.shareText?.trim()).filter(Boolean).join('\n\n'),
+    place: places.join(', ').slice(0, 120), date: ds[ds.length - 1].date,
+    tags: [...new Set(ds.flatMap((d) => d.types.map((t) => SKI_TYPE[t])))],
+    media: ds.flatMap((d) => (d.photos ?? []).map((x) => ({ id: x.id, url: x.url, kind: x.kind === 'link' ? 'link' as const : 'photo' as const }))),
+  }
 }
 
 /** A day in the list. Editing opens the form right where the day is, and closes back to it. */
@@ -152,13 +191,14 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
           {d.types.map((t) => <span key={t} className="tag" style={{ color: TYPE_COLOR[t], fontWeight: 600 }}>{SKI_TYPE[t]}</span>)}
           <span className="tag">{SNOW[d.snow]}</span>
         </div>
-        {d.fromTrip && !d.rating && !d.highlight && !d.notes && <p className="small muted">Logged from your trip. Tap Edit to add snow, a rating and photos.</p>}
+        {d.fromTrip && !d.rating && !d.highlight && !d.notes && !d.shareText && <p className="small muted">Logged from your trip. Tap Edit to add snow, a rating and photos.</p>}
         {d.highlight && <p style={{ fontWeight: 500 }}>{d.highlight}</p>}
-        {d.notes && <p className="small day-notes">{d.notes}</p>}
+        {d.shareText && <p className="small day-share">{d.shareText}</p>}
+        {d.notes && <p className="small day-notes"><span className="private-tag">🔒 Private</span> {d.notes}</p>}
         <p className="small muted num">{meta.join('  ·  ')}</p>
         {(d.photos?.length ?? 0) > 0 && <PhotoStrip photos={d.photos!} />}
-        <ShareButton make={() => ({
-          kind: 'day', ref: d.id, title: d.highlight || `A day at ${r?.name ?? (d.place || 'the mountain')}`, body: d.notes, place: r?.name ?? d.place, date: d.date,
+        <ShareButton onText={(t) => t !== (d.shareText ?? '') && upsert('days', { ...d, shareText: t })} make={() => ({
+          kind: 'day', ref: d.id, title: d.highlight || `A day at ${r?.name ?? (d.place || 'the mountain')}`, body: d.shareText ?? '', place: r?.name ?? d.place, date: d.date,
           tags: [...d.types.map((t) => SKI_TYPE[t]), SNOW[d.snow], ...(d.rating ? ['★'.repeat(d.rating)] : []), ...(d.maxSpeed ? [`${d.maxSpeed} km/h`] : [])],
           media: (d.photos ?? []).map((x) => ({ id: x.id, url: x.url, kind: x.kind === 'link' ? 'link' : 'photo' })),
         })} />
@@ -265,7 +305,14 @@ function DayForm({ initial, onDone }: { initial: SkiDay | null; onDone: () => vo
         <div className="field"><label className="label" htmlFor={`${uid}f-speed`}>Top speed (km/h)</label><input id={`${uid}f-speed`} type="number" inputMode="decimal" min={0} max={250} value={f.maxSpeed ?? ''} onChange={(e) => set({ maxSpeed: num(e.target.value) })} placeholder="from Slopes" /></div>
       </div>
       <div className="field"><label className="label" htmlFor={`${uid}f-hl`}>Best hit or line</label><GrowingText id={`${uid}f-hl`} rows={2} value={f.highlight} maxLength={300} onChange={(e) => set({ highlight: e.target.value })} placeholder="Cliff off the ridge, ~4 m, stomped" /></div>
-      <div className="field"><label className="label" htmlFor={`${uid}f-notes`}>Notes</label><GrowingText id={`${uid}f-notes`} rows={7} value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Boots, wax, crowds, what to try next time" /></div>
+      <div className="field">
+        <label className="label" htmlFor={`${uid}f-share`}>Text to share with friends</label>
+        <GrowingText id={`${uid}f-share`} rows={3} value={f.shareText ?? ''} maxLength={2000} onChange={(e) => set({ shareText: e.target.value })} placeholder="What friends see if you share this day" />
+      </div>
+      <div className="field">
+        <label className="label" htmlFor={`${uid}f-notes`}>🔒 Private notes</label>
+        <GrowingText id={`${uid}f-notes`} rows={5} value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Only for you: boots, wax, crowds, what to try next time" />
+      </div>
       <div className="field">
         <span className="label">Photos</span>
         <div className="photos">
