@@ -2,6 +2,7 @@
 // with your levels. Each mastery (#valley-<id>) is a set of lines to climb (data/lines.ts): tap a
 // step, say you did it, and everything below it unlocks. Rules and points are in data/valley.ts.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ShareButton } from '../components/ShareButton'
 import { createPortal } from 'react-dom'
 import { Swipe } from '../components/Swipe'
 import { MediaStrip } from '../components/Media'
@@ -388,6 +389,10 @@ function StepSheet({ n, v, setV, commit, onClose }: { n: Node; v: V; setV: SetV;
       {row?.value != null && m && <p className="center small">Your best: <b>{fmtValue(row.value, m.unit)}</b></p>}
       {row?.progress && !done && <p className="center small">Your ski log says <b>{row.progress}</b>. Tap the button when you've done it.</p>}
       {own && !again && <Memory id={row!.id} v={v} setV={setV} />}
+      {own && !again && <div className="center"><ShareButton make={() => ({
+        kind: 'skill', ref: row!.id, title: `${info.title}${row!.value != null && m ? `: ${fmtValue(row!.value, m.unit)}` : ''}`, body: own.note, place: own.place, date: own.date,
+        tags: [TRAILS[n.line.trail].name, n.line.name, `+${info.pts} XP`], media: own.media ?? [],
+      })} /></div>}
       {ask
         ? <button type="button" className="big-btn" disabled={bad} onClick={save}>{isTrick ? 'I landed it!' : 'I did it!'} <span>+{score.pts} XP</span></button>
         : <button type="button" className="big-btn soft" onClick={() => setAgain(true)} hidden={!isTrick && !m}>{isTrick ? 'Landed another one' : 'New result'}</button>}

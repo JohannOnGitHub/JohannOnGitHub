@@ -32,6 +32,7 @@ export const KIT_PAGES: SubItem[] = [
 export function tabOf(route: string): string {
   if (route.startsWith('trip-') || route.startsWith('plan-') || route === 'trips') return 'trips'
   if (route === 'valley' || route.startsWith('valley-')) return 'valley'
+  if (route.startsWith('feed')) return 'feed'
   if (route === 'kit' || route === 'gear' || route === 'clothing' || route === 'shop' || route === 'care' || route.startsWith('care-')) return 'kit'
   return route
 }

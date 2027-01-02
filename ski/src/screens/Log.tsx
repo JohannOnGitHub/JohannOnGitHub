@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type TextareaHTMLAttributes } from 'react'
+import { ShareButton } from '../components/ShareButton'
 import { createPortal } from 'react-dom'
 import { Chips, fmtDate, SKI_TYPE, SNOW, toast, today, TYPE_COLOR, VIS } from '../components/ui'
 import { resortById } from '../data/resorts'
@@ -156,6 +157,11 @@ function DayCard({ d, onEdit }: { d: SkiDay; onEdit: () => void }) {
         {d.notes && <p className="small day-notes">{d.notes}</p>}
         <p className="small muted num">{meta.join('  ·  ')}</p>
         {(d.photos?.length ?? 0) > 0 && <PhotoStrip photos={d.photos!} />}
+        <ShareButton make={() => ({
+          kind: 'day', ref: d.id, title: d.highlight || `A day at ${r?.name ?? (d.place || 'the mountain')}`, body: d.notes, place: r?.name ?? d.place, date: d.date,
+          tags: [...d.types.map((t) => SKI_TYPE[t]), SNOW[d.snow], ...(d.rating ? ['★'.repeat(d.rating)] : []), ...(d.maxSpeed ? [`${d.maxSpeed} km/h`] : [])],
+          media: (d.photos ?? []).map((x) => ({ id: x.id, url: x.url, kind: x.kind === 'link' ? 'link' : 'photo' })),
+        })} />
       </div>
       <div className="side stack" style={{ justifyItems: 'end', gap: 4 }}>
         <span className="stars" aria-label={d.rating ? `${d.rating} of 5` : 'Not rated'}>{d.rating ? '★'.repeat(d.rating) + '☆'.repeat(5 - d.rating) : '–'}</span>

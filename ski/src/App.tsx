@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Scene, SECTION_SCENE } from './components/Scene'
 import { Toaster } from './components/ui'
 import { FeedbackButton } from './components/Feedback'
@@ -21,6 +21,7 @@ import Valley from './screens/Valley'
 import Care from './screens/Care'
 import { tabOf } from './components/SubNav'
 import More from './screens/More'
+import Feed from './screens/Feed'
 import { Tour } from './components/Tour'
 import { visibleTabs, wants } from './lib/prefs'
 
@@ -69,12 +70,17 @@ function Shell() {
   const myResorts = useStore((s) => s.resorts)
   const tripsAll = useStore((s) => s.trips)
   const ready = backend.state === 'ready' || backend.state === 'local'
+  // Once the update welcome starts, it stays until finished or skipped (answers save as you go).
+  const updating = useRef(false)
   useEffect(() => {
     if (ready) void tidyPlaces().then(() => autoLogTrips())
   }, [ready, days, myResorts, tripsAll])
 
   if (!ARTIFACT && (backend.state === 'ready' || backend.state === 'local') && profile && !profile.onboarded) return <Onboarding />
   if (route === 'personalise' && profile) return <Onboarding again />
+  // Existing users, once: Ski Base has been updated, make it yours (only preferences change).
+  if (!ARTIFACT && ready && profile?.onboarded && !profile.interests && !profile.seenUpdate) updating.current = true
+  if (updating.current && profile && !profile.seenUpdate) return <Onboarding update />
 
   // Tabs follow the first answers; everything else is under More.
   const shown = visibleTabs(profile)
@@ -133,6 +139,7 @@ function Shell() {
             : section === 'shop' ? <Shop />
             : section === 'profile' ? <Me />
             : section === 'more' ? <More />
+            : route.startsWith('feed') ? <Feed route={route} />
             : <Home go={go} />}
         </main>
       </div>

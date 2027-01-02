@@ -113,9 +113,10 @@ export type Profile = Rec & {
   pinned?: string[] // extra main tabs they added themselves
   unpinned?: string[] // main tabs they removed themselves
   tourDone?: boolean
+  seenUpdate?: number // the "Ski Base has been updated" welcome: 1 once shown
 }
 
-export type Interest = 'trips' | 'log' | 'valley' | 'gear' | 'care' | 'resorts'
+export type Interest = 'trips' | 'log' | 'valley' | 'feed' | 'gear' | 'care' | 'resorts'
 
 export type Injury = {
   id: string

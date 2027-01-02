@@ -30,7 +30,7 @@ const STAR: Worn = {
 
 const SCENES: Place[] = ['montblanc', 'eyssina', 'tarentaise', 'are', 'ecrins']
 
-export default function Onboarding({ again = false }: { again?: boolean }) {
+export default function Onboarding({ again = false, update = false }: { again?: boolean; update?: boolean }) {
   const all = useStore((s) => s.profile)
   const p = useMemo(() => live(all)[0], [all])
   const [step, setStep] = useState(again ? 1 : 0)
@@ -39,7 +39,7 @@ export default function Onboarding({ again = false }: { again?: boolean }) {
   const interests = p.interests ?? []
   const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
   const finish = () => {
-    set({ onboarded: true, interests: interests.length ? interests : (Object.keys(INTERESTS) as Interest[]), pinned: [], unpinned: [], tourDone: false })
+    set({ onboarded: true, interests: interests.length ? interests : (Object.keys(INTERESTS) as Interest[]), pinned: [], unpinned: [], tourDone: false, seenUpdate: 1 })
     location.hash = 'home'
   }
   const last = 4
@@ -62,6 +62,21 @@ export default function Onboarding({ again = false }: { again?: boolean }) {
         <span className="onb-tag" style={{ right: 0, top: '66%' }}>✓ Kit ready</span>
       </div>
             </div>
+            {update ? (
+              <>
+                <div className="hero-eyebrow">Ski Base has been updated</div>
+                <h1>Make it yours</h1>
+                <p>Four quick questions, and the app puts what you care about first. Everything you've saved stays exactly as it is.</p>
+                <ul className="quiz-new">
+                  <li><b>Your own tab bar</b> with the sections you use; the rest is under More</li>
+                  <li><b>Skills</b> has its own tab: level up, unlock titles and gear for your skier</li>
+                  <li><b>Feed</b>: share days and skills with other skiers and comment on theirs</li>
+                </ul>
+                <button type="button" className="login-go" onClick={() => setStep(1)}>Let’s go</button>
+                <button type="button" className="link" onClick={() => set({ seenUpdate: 1 })}>Not now, keep everything as it is</button>
+              </>
+            ) : (
+              <>
             <div className="hero-eyebrow">Welcome to Ski Base</div>
             <h1>Let’s make it yours</h1>
             <p>Trips, days, skills and gear in one place. Four quick questions, and the app shows what matters to you first. You can always open the rest later.</p>
@@ -74,6 +89,8 @@ export default function Onboarding({ again = false }: { again?: boolean }) {
                 if (importJson(await f.text(), true)) { toast('Backup imported'); set({ onboarded: true }); location.hash = 'home' } else toast('That file is not a Ski Base backup')
               }} />
             </label>
+              </>
+            )}
           </>
         )}
 

@@ -931,3 +931,25 @@ details.sources summary::-webkit-details-marker { display: none; }
 }
 .quiz-form { display: grid; gap: 12px; }
 .quiz-form input, .quiz-form select { font-size: 16px; }
+/* Update welcome */
+.quiz-new { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; color: var(--muted); }
+.quiz-new b { color: var(--ink); }
+/* Feed */
+.avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, #2a7fd4, #12365c); }
+.avatar.sm { width: 30px; height: 30px; font-size: 0.85rem; text-decoration: none; }
+.who { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; min-width: 0; }
+.who small { display: block; color: var(--muted); font-size: 0.8rem; }
+.post { display: grid; gap: 8px; }
+.post h3 { margin: 0; }
+.post-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-media .thumb, .post-media .thumb-wrap { width: 112px; height: 112px; }
+.post-actions { gap: 14px; }
+.thread { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.comment { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; }
+.comment p { margin: 0; }
+.comment a { color: var(--ink); text-decoration: none; }
+.comment-form { display: flex; gap: 6px; }
+.comment-form input { flex: 1; min-width: 0; font-size: 16px; }
+.composer-open { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; font-weight: 400; }
+.share-btn { justify-self: start; font-weight: 600; }
+.share-state { display: inline-flex; gap: 10px; align-items: baseline; color: var(--ok, #1e9e55); }
