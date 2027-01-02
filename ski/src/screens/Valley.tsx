@@ -218,6 +218,18 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, worn, trail }: PagePr
     </Swipe>
   )
   const hidden = onTrail(rows, trail).filter((r) => v.hidden.includes(r.id))
+  // Picking a line: bring its climb up under the pinned row of lines (the page opens at the top).
+  const area = useRef<HTMLDivElement>(null), tabs = useRef<HTMLDivElement>(null)
+  const toArea = () => requestAnimationFrame(() => {
+    const el = area.current, bar = document.querySelector('header.top') as HTMLElement | null
+    if (!el) return
+    const top = el.getBoundingClientRect().top - (bar?.offsetHeight ?? 0) - (tabs.current?.offsetHeight ?? 0) - 8
+    if (top > 40 || top < -4) window.scrollBy({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  })
+  useEffect(() => {
+    const bar = document.querySelector('header.top') as HTMLElement | null
+    if (bar) document.documentElement.style.setProperty('--top-h', `${bar.offsetHeight}px`)
+  }, [])
   return (
     <>
       <div className="head mastery-head">
@@ -233,11 +245,11 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, worn, trail }: PagePr
         <Bar got={st.next ? st.got : 1} need={st.next ? st.need : 1} />
       </div>
 
-      <div className="line-tabs" role="group" aria-label="Lines">
+      <div className="line-tabs" role="group" aria-label="Lines" ref={tabs}>
         {lines.map((l) => {
           const ns = nodesOf(l, rows, v.hidden), k = ns.filter((n) => n.done).length
           return (
-            <button key={l.id} type="button" aria-pressed={view === 'climb' && l.id === line.id} onClick={() => { setLine(l.id); setView('climb') }}>
+            <button key={l.id} type="button" aria-pressed={view === 'climb' && l.id === line.id} onClick={() => { setLine(l.id); setView('climb'); toArea() }}>
               <Ring value={ns.length ? k / ns.length : 0}><span aria-hidden="true">{l.icon}</span></Ring>
               <b>{l.name}</b><span className="small">{k}/{ns.length}</span>
             </button>
@@ -251,6 +263,7 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, worn, trail }: PagePr
       </div>
       {find && <LogIt v={v} setV={setV} rows={shown} trail={trail} next={st.next ?? 5} commit={commit} onClose={() => setFind(false)} />}
 
+      <div ref={area} style={{ display: 'grid' }}>
       {view === 'climb'
         ? line.ladder
           ? <Climb key={line.id} line={line} nodes={nodes} onPick={setPicked} worn={worn} />
@@ -261,6 +274,7 @@ function MasteryPage({ p, v, setV, commit, rows, days, at, worn, trail }: PagePr
             {hidden.length > 0 && <p className="small muted">Hidden: {hidden.map((r, i) => <span key={r.id}>{i ? ', ' : ''}{r.title} <button type="button" className="link" onClick={() => setV({ hidden: v.hidden.filter((x) => x !== r.id) })}>show</button></span>)}</p>}
           </section>
         )}
+      </div>
       <HowItWorks />
       {node && <StepSheet key={node.key} n={node} v={v} setV={setV} commit={commit} onClose={() => setPicked(null)} />}
       </div>
@@ -281,17 +295,6 @@ function Climb({ line, nodes, onPick, worn }: { line: Line; nodes: Node[]; onPic
   const path = (to: number) => pts.slice(0, to + 1).map((q, i, a) => (i ? `C${a[i - 1].x} ${a[i - 1].y - 52} ${q.x} ${q.y + 52} ${q.x} ${q.y}` : `M${q.x} ${q.y}`)).join(' ')
   const you = here < 0 ? start : at(here)
   const box = useRef<HTMLDivElement>(null)
-  // Open with the summit and the steps ahead in view: if the line up to the next step fits on
-  // screen, show it from the top; otherwise put the next step near the bottom, so the steps
-  // above it (the tip of the line) stay visible instead of scrolling past them.
-  useEffect(() => {
-    const el = box.current, nx = el?.querySelector('.next, .step:last-of-type') as HTMLElement | null
-    if (!el || !nx) return
-    const head = 64, foot = window.innerWidth < 900 ? 86 : 16, room = window.innerHeight - head - foot
-    const climbTop = el.getBoundingClientRect().top + scrollY, nextBottom = nx.getBoundingClientRect().bottom + scrollY + 40
-    const y = nextBottom - climbTop <= room ? climbTop - head - 8 : nextBottom - (window.innerHeight - foot)
-    window.scrollTo({ top: Math.max(0, y) })
-  }, [])
   const all = here === n - 1
   return (
     <section className="climb" ref={box} style={{ height }} aria-label={`${line.name}: ${here + 1} of ${n}`}>
