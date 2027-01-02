@@ -83,8 +83,8 @@ function Shell() {
     ...shown,
     { id: 'more', label: 'More', ico: '☰' },
   ]
-  // A tab opens on the part you chose: the Valley rather than Days, Care rather than Gear.
-  const landing = (id: string) => (id === 'log' && !wants(profile, 'log') && wants(profile, 'valley') ? 'valley' : id === 'kit' && !wants(profile, 'gear') && wants(profile, 'care') ? 'care' : id)
+  // A tab opens on the part you chose: Care rather than Gear.
+  const landing = (id: string) => (id === 'kit' && !wants(profile, 'gear') && wants(profile, 'care') ? 'care' : id)
   const tabNow = TABS.some((t) => t.id === tab) ? tab : tab === 'profile' ? 'profile' : 'more'
 
   // Tapping the section you're in takes you back to its top (and out of a trip to the list).

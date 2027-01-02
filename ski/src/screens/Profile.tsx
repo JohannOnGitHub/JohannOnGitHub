@@ -82,7 +82,7 @@ export function ProfileCard() {
         </div>
       )}
       <a className="guide-link" href="#more"><span className="guide-link-ico" aria-hidden="true">✨</span><span><b>Your Ski Base</b><span className="small muted" style={{ display: 'block' }}>Choose what's in your tab bar, change your answers or replay the tour.</span></span><span aria-hidden="true">›</span></a>
-      <a className="guide-link" href="#valley"><span className="guide-link-ico" aria-hidden="true">🏔</span><span><b>Records and achievements</b><span className="small muted" style={{ display: 'block' }}>Top speed, best trick and your levels are under Masteries.</span></span><span aria-hidden="true">›</span></a>
+      <a className="guide-link" href="#valley"><span className="guide-link-ico" aria-hidden="true">🏔</span><span><b>Records and achievements</b><span className="small muted" style={{ display: 'block' }}>Top speed, best trick and your levels are under Skills.</span></span><span aria-hidden="true">›</span></a>
       <InjuriesSection p={p} />
     </section>
   )

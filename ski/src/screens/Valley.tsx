@@ -1,9 +1,8 @@
-// Log → Masteries, the game side of Ski Base. The map (#valley) is your mountain and skier, which grow
+// Skills (called Masteries in the code), the game side of Ski Base. The map (#valley) is your mountain and skier, which grow
 // with your levels. Each mastery (#valley-<id>) is a set of lines to climb (data/lines.ts): tap a
 // step, say you did it, and everything below it unlocks. Rules and points are in data/valley.ts.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { LOG_PAGES, SubNav } from '../components/SubNav'
 import { Swipe } from '../components/Swipe'
 import { MediaStrip } from '../components/Media'
 import { MountainWorld, PIECES, type Levels } from '../components/MountainWorld'
@@ -121,8 +120,7 @@ export default function Valley({ open }: { open: string | null }) {
         ? <MasteryPage key={trail} {...shared} trail={trail} />
         : (
           <>
-            <div className="head world-head"><div><h1>Masteries</h1></div></div>
-            <SubNav label="Log" items={LOG_PAGES} current="valley" />
+            <div className="head world-head"><div><h1>Skills</h1></div></div>
             <section className="world-card">
               <MountainWorld levels={now.levels} worn={worn} onSkier={() => setDress(true)} label={`Your mountain. ${TRAIL_IDS.map((t) => `${TRAILS[t].name} level ${now.levels[t]}`).join(', ')}`} />
               <button type="button" className="nameplate" onClick={() => setDress(true)}>

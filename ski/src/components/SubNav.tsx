@@ -1,4 +1,4 @@
-// Sub-tabs under a section's header: Kit (Gear, Clothing, Care, Shopping list) and Log (Days, Masteries).
+// Sub-tabs under a section's header: Kit (Gear, Clothing, Care, Shopping list).
 import { useEffect, useRef } from 'react'
 
 export type SubItem = { id: string; label: string; count?: number | string }
@@ -29,13 +29,9 @@ export const KIT_PAGES: SubItem[] = [
   { id: 'care', label: 'Care' },
   { id: 'shop', label: 'Shopping list' },
 ]
-export const LOG_PAGES: SubItem[] = [
-  { id: 'log', label: 'Days' },
-  { id: 'valley', label: 'Masteries' },
-]
 export function tabOf(route: string): string {
   if (route.startsWith('trip-') || route.startsWith('plan-') || route === 'trips') return 'trips'
-  if (route === 'log' || route === 'valley' || route.startsWith('valley-')) return 'log'
+  if (route === 'valley' || route.startsWith('valley-')) return 'valley'
   if (route === 'kit' || route === 'gear' || route === 'clothing' || route === 'shop' || route === 'care' || route.startsWith('care-')) return 'kit'
   return route
 }

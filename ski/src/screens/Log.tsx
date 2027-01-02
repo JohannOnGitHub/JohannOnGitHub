@@ -8,7 +8,6 @@ import { addPhoto, isGooglePhotos, useLinkedPhotos, usePhotoSrc, type Photo } fr
 import type { SkiDay, SkiType, SnowType, Visibility } from '../lib/types'
 import { countryName, flagOf, visited } from '../lib/visited'
 import { PlacePicker } from './AddResort'
-import { LOG_PAGES, SubNav } from '../components/SubNav'
 
 /** Ski seasons run July–June: 2026-12-03 is in "2026/27". */
 export const seasonOf = (date: string) => {
@@ -48,7 +47,6 @@ export default function Log() {
           <option value="all">All seasons</option>
         </select>
       </div>
-      <SubNav label="Log" items={LOG_PAGES} current="log" />
 
       <div className="stats">
         <div className="stat"><span className="label">Days</span><b className="num">{inSeason.length}</b></div>

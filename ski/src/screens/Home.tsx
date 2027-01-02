@@ -53,7 +53,7 @@ export default function Home({ go }: { go: (h: string) => void }) {
   const allTiles: { id: string; title: string; stat: string; sub: string; need: Interest }[] = [
     { id: 'trips', title: 'Trips', stat: String(trips.length), sub: trips.length === 1 ? 'trip coming up' : 'trips coming up', need: 'trips' },
     { id: 'log', title: 'Log', stat: String(inSeason), sub: `days in ${season}`, need: 'log' },
-    { id: 'valley', title: 'Masteries', stat: `${levels}/${TRAIL_IDS.length * 5}`, sub: 'levels reached', need: 'valley' },
+    { id: 'valley', title: 'Skills', stat: `${levels}/${TRAIL_IDS.length * 5}`, sub: 'levels reached', need: 'valley' },
     { id: 'log', title: 'Been to', stat: String(been.resorts.length), sub: `${been.resorts.length === 1 ? 'resort' : 'resorts'} in ${been.countries.length} ${been.countries.length === 1 ? 'country' : 'countries'}`, need: 'log' },
     { id: 'gear', title: 'Gear', stat: `${g.have}/${g.total}`, sub: 'items ready', need: 'gear' },
     { id: 'clothing', title: 'Clothing', stat: `${c.have}/${c.total}`, sub: 'layers ready', need: 'gear' },

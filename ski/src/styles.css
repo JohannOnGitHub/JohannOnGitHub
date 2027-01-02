@@ -929,3 +929,5 @@ details.sources summary::-webkit-details-marker { display: none; }
   .climb .step.left .step-name { right: 64px; }
   .climb-skier { width: 58px; height: 84px; }
 }
+.quiz-form { display: grid; gap: 12px; }
+.quiz-form input, .quiz-form select { font-size: 16px; }

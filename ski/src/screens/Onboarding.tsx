@@ -124,7 +124,7 @@ export default function Onboarding({ again = false }: { again?: boolean }) {
         )}
 
         {step === 4 && (
-          <div className="onb-form">
+          <div className="quiz-form">
             <h1>About you</h1>
             <div className="field"><label className="label" htmlFor="o-name">First name</label><input id="o-name" autoComplete="given-name" value={p.name ?? ''} onChange={(e) => set({ name: e.target.value })} /></div>
             <div className="field">
